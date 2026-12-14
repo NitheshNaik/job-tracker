@@ -1,97 +1,54 @@
 import { useNavigate } from 'react-router-dom';
+import { BriefcaseIcon, PlusIcon, RefreshIcon, SearchIcon } from './Icons';
 
 /**
- * iOS-style Empty State component
- * @param {boolean} isFiltered - True if no results match the current search/filter
- * @param {Function} onClearFilters - Callback to clear active filters
+ * Frosted Apple-glass empty state with isometric icon tile.
  */
 export default function EmptyState({ isFiltered = false, onClearFilters }) {
   const navigate = useNavigate();
 
   return (
-    <div
-      className="flex flex-col items-center text-center my-3 p-8 transition-all"
-      style={{
-        background: '#FFFFFF',
-        borderRadius: '20px',
-        boxShadow: '0 1px 0 rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.06)',
-      }}
-    >
-      {/* Decorative Icon */}
-      <div className="relative mb-5">
-        <div
-          className="w-20 h-20 rounded-[22px] flex items-center justify-center"
-          style={{ background: 'rgba(0,122,255,0.10)' }}
-        >
-          <span
-            className="material-symbols-outlined"
-            style={{
-              fontSize: '38px',
-              color: '#007AFF',
-              fontVariationSettings: "'FILL' 1",
-            }}
-          >
-            {isFiltered ? 'filter_alt_off' : 'work_outline'}
-          </span>
-        </div>
-        {!isFiltered && (
-          <div
-            className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center border-2 border-white"
-            style={{ background: '#007AFF' }}
-          >
-            <span
-              className="material-symbols-outlined text-white"
-              style={{ fontSize: '16px', fontVariationSettings: "'wght' 600" }}
-            >
-              add
-            </span>
-          </div>
-        )}
+    <div className="apple-card flex flex-col items-center text-center py-12 px-6">
+      <div
+        className="isometric-tile w-14 h-14 rounded-[14px] flex items-center justify-center mb-5 border border-[rgba(0,102,204,0.12)]"
+        style={{ background: 'rgba(0, 102, 204, 0.08)', color: 'var(--apple-link-blue)' }}
+      >
+        {isFiltered ? <SearchIcon size={24} /> : <BriefcaseIcon size={24} />}
       </div>
 
-      {/* Heading */}
       <h3
-        className="text-[18px] font-semibold tracking-tight mb-2"
-        style={{ color: '#000', letterSpacing: '-0.01em' }}
+        className="text-[20px] font-semibold tracking-tight mb-1.5"
+        style={{ color: 'var(--apple-text-primary)' }}
       >
-        {isFiltered ? 'No matches found' : 'No applications yet'}
+        {isFiltered ? 'No matching applications.' : 'Start your search.'}
       </h3>
 
-      {/* Description */}
       <p
-        className="text-[14px] leading-relaxed max-w-[260px] mb-6"
-        style={{ color: '#8E8E93' }}
+        className="text-[15px] leading-relaxed max-w-[34ch] mb-6"
+        style={{ color: 'var(--apple-text-secondary)' }}
       >
         {isFiltered
-          ? "No applications match your active filters or search terms."
-          : "Tap the '+' tab to add your first application and start tracking your job search."}
+          ? 'No roles match your current search or filters.'
+          : 'Log your first application to track responses, interviews, and follow-ups.'}
       </p>
 
-      {/* CTA */}
       {isFiltered ? (
         <button
           type="button"
           onClick={onClearFilters}
-          className="h-10 px-5 rounded-full text-[14px] font-semibold flex items-center gap-1.5 transition-all duration-150 active:scale-[0.95]"
-          style={{ background: 'rgba(255,59,48,0.10)', color: '#FF3B30' }}
+          className="btn-secondary"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>restart_alt</span>
-          Clear All Filters
+          <RefreshIcon size={15} />
+          <span>Reset filters</span>
         </button>
       ) : (
         <button
           type="button"
           onClick={() => navigate('/add')}
-          className="h-[46px] px-6 rounded-full text-white text-[15px] font-semibold flex items-center gap-2 transition-all duration-150 active:scale-[0.96]"
-          style={{
-            background: 'linear-gradient(180deg, #339DFF 0%, #007AFF 100%)',
-            boxShadow: '0 4px 16px rgba(0,122,255,0.4), 0 1px 4px rgba(0,122,255,0.2)',
-          }}
+          className="btn-primary"
         >
-          <span className="material-symbols-outlined text-white" style={{ fontSize: '18px', fontVariationSettings: "'FILL' 1" }}>
-            add_circle
-          </span>
-          Add First Application
+          <PlusIcon size={16} />
+          <span>Add application</span>
         </button>
       )}
     </div>

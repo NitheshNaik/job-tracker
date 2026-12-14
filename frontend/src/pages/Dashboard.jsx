@@ -1,24 +1,35 @@
+import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useJobStats } from '../hooks/useJobs';
-import { useAuth } from '../context/AuthContext';
-import { SkeletonStat, SkeletonBanner, SkeletonFollowUp } from '../components/SkeletonLoader';
+import { useAntigravityMotion } from '../hooks/useAntigravityMotion';
+import { SkeletonStat, SkeletonPipeline, SkeletonFollowUp } from '../components/SkeletonLoader';
 import ErrorBanner from '../components/ErrorBanner';
 import EmptyState from '../components/EmptyState';
+import { ArrowRightIcon, CheckCircleIcon, PlusIcon, RefreshIcon } from '../components/Icons';
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-const PALETTE = [
-  { bg: 'rgba(99,91,255,0.12)',  text: '#635BFF' },
-  { bg: 'rgba(13,148,136,0.12)', text: '#0D9488' },
-  { bg: 'rgba(224,59,82,0.12)',  text: '#E03B52' },
-  { bg: 'rgba(16,185,129,0.12)', text: '#059669' },
-  { bg: 'rgba(217,119,6,0.12)',  text: '#B45309' },
-  { bg: 'rgba(59,130,246,0.12)', text: '#2563EB' },
+// ─── Monogram Avatar Palette ──────────────────────────────────────────────────
+const AVATAR_PALETTE = [
+  { bg: 'rgba(0, 102, 204, 0.10)', text: '#0066CC' },
+  { bg: 'rgba(30, 126, 52, 0.10)', text: '#1E7E34' },
+  { bg: 'rgba(180, 83, 9, 0.10)',  text: '#B45309' },
+  { bg: 'rgba(29, 29, 31, 0.08)',  text: '#1D1D1F' },
+  { bg: 'rgba(15, 118, 110, 0.10)', text: '#0F766E' },
+  { bg: 'rgba(109, 40, 217, 0.10)', text: '#6D28D9' },
+];
+
+const PIPELINE_STAGES = [
+  { key: 'Applied',      color: '#6E6E73', tint: 'rgba(110, 110, 115, 0.10)' },
+  { key: 'Assessment',   color: '#B45309', tint: 'rgba(180, 83, 9, 0.10)' },
+  { key: 'Interviewing', color: '#0066CC', tint: 'rgba(0, 102, 204, 0.10)' },
+  { key: 'Offer',        color: '#1E7E34', tint: 'rgba(30, 126, 52, 0.10)' },
+  { key: 'Ghosted',      color: '#86868B', tint: 'rgba(134, 134, 139, 0.12)' },
+  { key: 'Rejected',     color: '#C81E1E', tint: 'rgba(200, 30, 30, 0.09)' },
 ];
 
 function getAvatarStyle(name = '') {
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  return PALETTE[Math.abs(hash) % PALETTE.length];
+  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
 }
 
 function daysAgo(dateStr) {
@@ -27,365 +38,323 @@ function daysAgo(dateStr) {
   return Math.max(0, Math.floor(ms / 86_400_000));
 }
 
-// ─── Reusable iOS Section Header ─────────────────────────────────────────────
-function SectionLabel({ children }) {
-  return (
-    <h2 className="text-[11px] font-semibold uppercase tracking-wider px-1" style={{ color: '#8E8E93' }}>
-      {children}
-    </h2>
-  );
-}
+function KpiCard({ label, value, detail, tone = 'neutral' }) {
+  const detailColor =
+    tone === 'positive'
+      ? 'var(--apple-accent-green)'
+      : tone === 'accent'
+        ? 'var(--apple-link-blue)'
+        : 'var(--apple-text-secondary)';
 
-// ─── Stat Card ────────────────────────────────────────────────────────────────
-function StatCard({ label, value, sub, iconName, iconBg, iconColor, badge }) {
   return (
-    <div className="ios-card p-4 flex flex-col justify-between gap-3 transition-all duration-300 active:scale-[0.98]">
-      <div className="flex items-center justify-between">
-        <span className="text-[12px] font-semibold" style={{ color: '#8E8E93' }}>{label}</span>
-        <div
-          className="w-7 h-7 rounded-full flex items-center justify-center"
-          style={{ background: iconBg }}
-        >
-          <span className="material-symbols-outlined" style={{ fontSize: '15px', color: iconColor }}>
-            {iconName}
-          </span>
-        </div>
+    <div className="ag-stagger-item apple-card apple-card-interactive p-5 flex flex-col justify-between gap-3">
+      <span className="text-[13px] font-medium" style={{ color: 'var(--apple-text-secondary)' }}>
+        {label}
+      </span>
+      <div
+        className="text-[32px] sm:text-[34px] font-bold leading-none tabular-nums"
+        style={{ color: 'var(--apple-text-primary)', letterSpacing: '-0.025em' }}
+      >
+        {value}
       </div>
-      <div>
-        <div className="text-[34px] font-bold tracking-tight leading-none mb-1.5" style={{ color: '#000', letterSpacing: '-0.02em' }}>
-          {value}
-        </div>
-        {badge ? badge : (
-          <span className="text-[11px] font-medium" style={{ color: '#8E8E93' }}>{sub}</span>
-        )}
-      </div>
+      <span className="text-[12px] font-medium tabular-nums" style={{ color: detailColor }}>
+        {detail}
+      </span>
     </div>
   );
 }
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const containerRef = useRef(null);
   const { stats, loading, error, refetch } = useJobStats();
 
-  function handleLogout() {
-    logout();
-    navigate('/login', { replace: true });
-  }
-
   const today = new Date().toLocaleDateString('en-US', {
-    weekday: 'long', month: 'short', day: 'numeric',
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
   });
 
-  // Derived metrics
-  const total       = stats?.totalApplied ?? 0;
+  const total = stats?.totalApplied ?? 0;
   const statusCounts = stats?.statusCounts || {};
-  const responses   = (statusCounts.Interviewing ?? 0) + (statusCounts.Offer ?? 0) + (statusCounts.Rejected ?? 0);
-  const rejRate     = stats?.rejectionRate ?? 0;
-  const thisMonth   = stats?.appliedThisMonth ?? 0;
-  const lastMonth   = stats?.appliedLastMonth ?? 0;
-  const monthDiff   = thisMonth - lastMonth;
-  const monthPct    = thisMonth + lastMonth > 0
-    ? Math.round((thisMonth / (thisMonth + lastMonth)) * 100)
-    : 50;
-  const followUps   = stats?.needingFollowUp || [];
+  const responses = (statusCounts.Interviewing ?? 0) + (statusCounts.Offer ?? 0) + (statusCounts.Rejected ?? 0);
+  const activePipeline = (statusCounts.Assessment ?? 0) + (statusCounts.Interviewing ?? 0) + (statusCounts.Offer ?? 0);
+  const responseRate = stats?.responseRate ?? 0;
+  const thisMonth = stats?.appliedThisMonth ?? 0;
+  const lastMonth = stats?.appliedLastMonth ?? 0;
+  const monthDiff = thisMonth - lastMonth;
+  const followUps = stats?.needingFollowUp || [];
+
+  useAntigravityMotion(containerRef, [loading, total, followUps.length]);
+
+  const monthDetail =
+    lastMonth > 0
+      ? `${monthDiff >= 0 ? `+${monthDiff}` : monthDiff} vs last month`
+      : thisMonth > 0
+        ? 'Active this month'
+        : 'No applications yet';
 
   return (
-    <div className="flex flex-col min-h-full pb-6">
-
-      {/* ── iOS Navigation Bar ─────────────────────────────────────────────── */}
-      <header
-        className="sticky top-0 z-40 flex items-center justify-between px-4 py-3 md:px-8 md:py-4"
-        style={{
-          background: 'rgba(242,242,247,0.88)',
-          backdropFilter: 'blur(24px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-          borderBottom: '0.5px solid rgba(60,60,67,0.18)',
-        }}
-      >
-        <div className="w-full max-w-6xl mx-auto flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          {/* User avatar — initials derived from name or email */}
-          <div
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold text-white tracking-tight"
-            style={{ background: 'linear-gradient(145deg, #339DFF, #007AFF)', boxShadow: '0 2px 8px rgba(0,122,255,0.35)' }}
+    <div ref={containerRef} className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10 py-6 lg:py-8 space-y-8">
+      {/* ── Page Header ──────────────────────────────────────────────────── */}
+      <section className="ag-hero flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-[13px] font-medium" style={{ color: 'var(--apple-text-secondary)' }}>
+            {today}
+          </p>
+          <h1
+            className="text-[32px] sm:text-[38px] font-bold leading-tight"
+            style={{ color: 'var(--apple-text-primary)' }}
           >
-            {(user?.name || user?.email || 'U').charAt(0).toUpperCase()}
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[15px] font-bold tracking-tight" style={{ color: '#000', letterSpacing: '-0.01em' }}>
-              {user?.name || 'Dashboard'}
-            </span>
-            <span className="text-[10px] font-medium truncate max-w-[140px]" style={{ color: '#8E8E93' }}>
-              {user?.email || 'Live MongoDB Data'}
-            </span>
-          </div>
+            Dashboard
+          </h1>
+          <p className="text-[15px]" style={{ color: 'var(--apple-text-secondary)' }}>
+            Every application. In focus.
+          </p>
         </div>
 
-        {/* Right-side controls: refresh + logout */}
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={refetch}
-            title="Refresh stats"
             disabled={loading}
-            className="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-150 active:scale-90 disabled:opacity-40"
-            style={{ background: 'rgba(120,120,128,0.12)' }}
+            aria-label="Refresh dashboard statistics"
+            title="Refresh"
+            className="btn-secondary !px-0 w-11 h-11 shrink-0"
           >
-            <span
-              className={`material-symbols-outlined ${loading ? 'animate-spin' : ''}`}
-              style={{ fontSize: '18px', color: '#007AFF', fontVariationSettings: "'wght' 500" }}
-            >
-              refresh
-            </span>
+            <RefreshIcon size={17} className={loading ? 'animate-spin' : ''} />
           </button>
 
           <button
             type="button"
-            onClick={handleLogout}
-            title="Sign out"
-            className="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-150 active:scale-90"
-            style={{ background: 'rgba(255,59,48,0.10)' }}
+            onClick={() => navigate('/add')}
+            className="btn-primary shrink-0"
           >
-            <span
-              className="material-symbols-outlined"
-              style={{ fontSize: '17px', color: '#FF3B30', fontVariationSettings: "'wght' 500" }}
-            >
-              logout
-            </span>
+            <PlusIcon size={17} />
+            <span>Add application</span>
           </button>
         </div>
-        </div>
-      </header>
+      </section>
 
-      {/* ── Content ──────────────────────────────────────────────────────────── */}
-      <main className="px-4 pt-5 space-y-5 flex-1 md:px-8 md:pt-6 md:space-y-6 md:max-w-6xl md:mx-auto">
+      {error && <ErrorBanner message={error} onRetry={refetch} />}
 
-        {/* Greeting + Date */}
-        <section>
-          <p className="text-[13px] font-semibold mb-0.5" style={{ color: '#8E8E93' }}>{today}</p>
-          <div className="flex items-center justify-between">
-            <h1
-              className="text-[32px] font-bold tracking-tight"
-              style={{ color: '#000', letterSpacing: '-0.02em', lineHeight: 1.08 }}
-            >
-              Dashboard
-            </h1>
-            {!loading && !error && total > 0 && (
+      {/* ── Primary KPI Grid ─────────────────────────────────────────────── */}
+      <section aria-labelledby="kpi-heading" className="space-y-3">
+        <h2 id="kpi-heading" className="text-[14px] font-semibold" style={{ color: 'var(--apple-text-primary)' }}>
+          Overview
+        </h2>
+
+        {loading ? (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+            <SkeletonStat />
+            <SkeletonStat />
+            <SkeletonStat />
+            <SkeletonStat />
+          </div>
+        ) : !error && (
+          <div className="ag-stagger-group grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+            <KpiCard
+              label="Total applied"
+              value={total}
+              detail={thisMonth > 0 ? `+${thisMonth} this month` : '0 this month'}
+              tone={thisMonth > 0 ? 'positive' : 'neutral'}
+            />
+            <KpiCard
+              label="Response rate"
+              value={`${responseRate}%`}
+              detail={responses === 1 ? '1 response received' : `${responses} responses received`}
+              tone={responses > 0 ? 'accent' : 'neutral'}
+            />
+            <KpiCard
+              label="Active pipeline"
+              value={activePipeline}
+              detail={`${statusCounts.Interviewing ?? 0} interviewing · ${statusCounts.Offer ?? 0} offers`}
+              tone={activePipeline > 0 ? 'accent' : 'neutral'}
+            />
+            <KpiCard
+              label="This month"
+              value={thisMonth}
+              detail={monthDetail}
+              tone={monthDiff > 0 ? 'positive' : 'neutral'}
+            />
+          </div>
+        )}
+      </section>
+
+      {/* ── Pipeline Stage Breakdown ─────────────────────────────────────── */}
+      {loading ? (
+        <SkeletonPipeline />
+      ) : !error && total > 0 && (
+        <section aria-labelledby="pipeline-heading" className="ag-scroll-panel apple-card p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="pipeline-heading" className="text-[16px] font-semibold" style={{ color: 'var(--apple-text-primary)' }}>
+                Pipeline breakdown
+              </h2>
+              <p className="text-[13px] mt-0.5" style={{ color: 'var(--apple-text-secondary)' }}>
+                Select any stage to filter your applications.
+              </p>
+            </div>
+            <span className="text-[13px] font-medium tabular-nums" style={{ color: 'var(--apple-text-secondary)' }}>
+              {total} total
+            </span>
+          </div>
+
+          <div
+            className="w-full h-2.5 rounded-full overflow-hidden flex gap-0.5"
+            style={{ background: 'rgba(118, 118, 128, 0.10)' }}
+            aria-hidden="true"
+          >
+            {PIPELINE_STAGES.map(({ key, color }) => {
+              const count = statusCounts[key] ?? 0;
+              if (count === 0) return null;
+              const pct = (count / total) * 100;
+              return (
+                <div
+                  key={key}
+                  style={{ width: `${pct}%`, background: color }}
+                  className="h-full first:rounded-l-full last:rounded-r-full transition-all duration-300"
+                />
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {PIPELINE_STAGES.map(({ key, color, tint }) => {
+              const count = statusCounts[key] ?? 0;
+              const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => navigate(`/jobs?status=${encodeURIComponent(key)}`)}
+                  className="text-left p-3 rounded-[12px] border border-[rgba(29,29,31,0.08)] transition-all duration-150 hover:border-[rgba(29,29,31,0.18)] hover:-translate-y-0.5 active:scale-[0.98] min-h-[44px]"
+                  style={{ background: count > 0 ? tint : 'var(--apple-bg-elevated)' }}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[12px] font-medium truncate" style={{ color: 'var(--apple-text-secondary)' }}>
+                      {key}
+                    </span>
+                    <span className="w-2 h-2 rounded-full shrink-0" style={{ background: color }} aria-hidden="true" />
+                  </div>
+                  <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                    <span className="text-[18px] font-semibold" style={{ color: 'var(--apple-text-primary)' }}>
+                      {count}
+                    </span>
+                    <span className="text-[12px]" style={{ color: 'var(--apple-text-tertiary)' }}>
+                      {pct}%
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* ── Follow-up Queue ──────────────────────────────────────────────── */}
+      <section aria-labelledby="followup-heading" className="ag-scroll-panel space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 id="followup-heading" className="text-[16px] font-semibold" style={{ color: 'var(--apple-text-primary)' }}>
+              Needs follow-up
+            </h2>
+            {!loading && followUps.length > 0 && (
               <span
-                className="text-[11px] font-semibold px-2.5 py-1 rounded-full"
-                style={{ background: 'rgba(0,122,255,0.10)', color: '#007AFF' }}
+                className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 text-[12px] font-semibold rounded-full tabular-nums"
+                style={{ background: 'rgba(180, 83, 9, 0.12)', color: 'var(--apple-accent-orange)' }}
               >
-                {total} Tracked
+                {followUps.length}
               </span>
             )}
           </div>
-          <p className="text-[14px] mt-1" style={{ color: '#8E8E93' }}>Your live job search progress</p>
-        </section>
 
-        {/* Error State */}
-        {error && <ErrorBanner message={error} onRetry={refetch} />}
-
-        {/* ── Stat Cards ───────────────────────────────────────────────────── */}
-        <section className="space-y-3">
-          <SectionLabel>Overview</SectionLabel>
-
-          {loading ? (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-              <SkeletonStat /><SkeletonStat />
-              <div className="col-span-2 md:col-span-1">
-                <SkeletonBanner />
-              </div>
-            </div>
-          ) : !error && (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-              <StatCard
-                label="Applied"
-                value={total}
-                iconName="send"
-                iconBg="rgba(0,122,255,0.12)"
-                iconColor="#007AFF"
-                badge={
-                  thisMonth > 0
-                    ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold" style={{ background: 'rgba(52,199,89,0.12)', color: '#34C759' }}>
-                        +{thisMonth} this month
-                      </span>
-                    : <span className="text-[11px] font-medium" style={{ color: '#8E8E93' }}>0 this month</span>
-                }
-              />
-              <StatCard
-                label="Responses"
-                value={responses}
-                iconName="forum"
-                iconBg="rgba(255,149,0,0.12)"
-                iconColor="#FF9500"
-                sub={responses > 0 ? `${stats?.responseRate ?? 0}% response rate` : 'Awaiting responses'}
-              />
-
-              {/* Rejection Rate Card */}
-              <div className="ios-card p-4 space-y-3 col-span-2 md:col-span-1 flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-[12px] font-semibold" style={{ color: '#8E8E93' }}>Rejection Rate</span>
-                  <span
-                    className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                    style={{ background: 'rgba(120,120,128,0.10)', color: '#8E8E93' }}
-                  >
-                    Benchmark: 22%
-                  </span>
-                </div>
-
-                <div className="flex items-baseline gap-2">
-                  <span className="text-[30px] font-bold tracking-tight" style={{ color: '#000', letterSpacing: '-0.02em' }}>
-                    {rejRate}%
-                  </span>
-                  {total > 0 && rejRate <= 22 && (
-                    <span className="text-[11px] font-semibold flex items-center gap-0.5" style={{ color: '#34C759' }}>
-                      <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>trending_down</span>
-                      {(22 - rejRate).toFixed(1)}% below benchmark
-                    </span>
-                  )}
-                  {total > 0 && rejRate > 22 && (
-                    <span className="text-[11px] font-semibold flex items-center gap-0.5" style={{ color: '#FF3B30' }}>
-                      <span className="material-symbols-outlined" style={{ fontSize: '13px' }}>trending_up</span>
-                      {(rejRate - 22).toFixed(1)}% above
-                    </span>
-                  )}
-                </div>
-
-                {/* Progress bar */}
-                <div>
-                  <div
-                    className="w-full h-1.5 rounded-full overflow-hidden"
-                    style={{ background: 'rgba(120,120,128,0.12)' }}
-                  >
-                    <div
-                      className="h-full rounded-full transition-all duration-500"
-                      style={{
-                        width: `${monthPct}%`,
-                        background: 'linear-gradient(90deg, #007AFF, #5AC8FA)',
-                      }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between mt-1.5">
-                    <span className="text-[11px]" style={{ color: '#8E8E93' }}>
-                      {thisMonth} this month
-                      {lastMonth > 0 && (
-                        <span style={{ color: monthDiff >= 0 ? '#34C759' : '#8E8E93', fontWeight: 600 }}>
-                          {' '}({monthDiff >= 0 ? `+${monthDiff}` : monthDiff} vs last)
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
+          {!loading && total > 0 && (
+            <button
+              type="button"
+              onClick={() => navigate('/jobs')}
+              className="inline-flex items-center gap-1 min-h-[36px] px-2 rounded-lg text-[14px] font-medium transition-colors hover:underline"
+              style={{ color: 'var(--apple-link-blue)' }}
+            >
+              <span>View all</span>
+              <ArrowRightIcon size={14} />
+            </button>
           )}
-        </section>
+        </div>
 
-        {/* ── Follow-up Section ─────────────────────────────────────────────── */}
-        <section className="space-y-3 pt-1 pb-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <SectionLabel>Needing Follow-up</SectionLabel>
-              {!loading && followUps.length > 0 && (
-                <span
-                  className="inline-flex items-center justify-center w-5 h-5 text-[11px] font-bold rounded-full text-white"
-                  style={{ background: '#FF9500' }}
-                >
-                  {followUps.length}
-                </span>
-              )}
-            </div>
-            {!loading && total > 0 && (
-              <button
-                type="button"
-                onClick={() => navigate('/jobs')}
-                className="text-[13px] font-semibold transition-opacity active:opacity-50"
-                style={{ color: '#007AFF' }}
-              >
-                View all
-              </button>
-            )}
+        {loading && (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            <SkeletonFollowUp />
+            <SkeletonFollowUp />
           </div>
+        )}
 
-          {/* Skeletons */}
-          {loading && (
-            <div className="space-y-2">
-              <SkeletonFollowUp /><SkeletonFollowUp />
+        {!loading && !error && followUps.length === 0 && total > 0 && (
+          <div className="apple-card p-5 flex items-center gap-4">
+            <div
+              className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0"
+              style={{ background: 'rgba(30, 126, 52, 0.10)', color: 'var(--apple-accent-green)' }}
+            >
+              <CheckCircleIcon size={20} />
             </div>
-          )}
+            <div className="min-w-0">
+              <p className="text-[15px] font-semibold" style={{ color: 'var(--apple-text-primary)' }}>
+                All caught up
+              </p>
+              <p className="text-[13px] mt-0.5" style={{ color: 'var(--apple-text-secondary)' }}>
+                No applications have waited over 14 days without an update.
+              </p>
+            </div>
+          </div>
+        )}
 
-          {/* All caught up */}
-          {!loading && !error && followUps.length === 0 && total > 0 && (
-            <div className="ios-card p-4 flex items-center gap-3">
-              <div
-                className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
-                style={{ background: 'rgba(52,199,89,0.12)' }}
-              >
-                <span
-                  className="material-symbols-outlined"
-                  style={{ fontSize: '20px', color: '#34C759', fontVariationSettings: "'FILL' 1" }}
+        {!loading && !error && followUps.length > 0 && (
+          <div className="ag-stagger-group grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+            {followUps.map((job) => {
+              const av = getAvatarStyle(job.companyName);
+              const days = daysAgo(job.dateApplied);
+              return (
+                <button
+                  key={job._id}
+                  type="button"
+                  onClick={() => navigate(`/jobs?highlight=${job._id}`)}
+                  className="ag-stagger-item apple-card apple-card-interactive p-4 flex items-center justify-between gap-3 text-left w-full active:scale-[0.98]"
                 >
-                  check_circle
-                </span>
-              </div>
-              <div className="min-w-0">
-                <p className="text-[14px] font-semibold" style={{ color: '#000' }}>All caught up!</p>
-                <p className="text-[12px] mt-0.5" style={{ color: '#8E8E93' }}>
-                  No applications waiting over 14 days without response.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Follow-up rows */}
-          {!loading && !error && followUps.length > 0 && (
-            <div className="space-y-2 md:space-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-3">
-              {followUps.map((job) => {
-                const av = getAvatarStyle(job.companyName);
-                const days = daysAgo(job.dateApplied);
-                return (
-                  <article
-                    key={job._id}
-                    onClick={() => navigate(`/jobs?highlight=${job._id}`)}
-                    className="ios-card p-3.5 flex items-center justify-between transition-all duration-300 active:scale-[0.98] cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div
-                        className="w-10 h-10 rounded-[12px] font-bold flex items-center justify-center shrink-0 text-[15px]"
-                        style={{ background: av.bg, color: av.text }}
-                      >
-                        {(job.companyName?.[0] ?? '?').toUpperCase()}
-                      </div>
-                      <div className="min-w-0 flex-1 pr-2">
-                        <h3 className="text-[14px] font-semibold leading-tight truncate" style={{ color: '#000' }}>
-                          {job.companyName}
-                        </h3>
-                        <p className="text-[12px] leading-tight truncate mt-0.5" style={{ color: '#8E8E93' }}>
-                          {job.jobTitle}
-                        </p>
-                        <span className="inline-block text-[10px] mt-1 font-medium" style={{ color: '#C7C7CC' }}>
-                          Applied {days}d ago
-                        </span>
-                      </div>
-                    </div>
-                    <span
-                      className="px-3 py-1.5 rounded-full text-white text-[11px] font-semibold tracking-tight shrink-0 flex items-center gap-1"
-                      style={{ background: '#007AFF' }}
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div
+                      className="w-10 h-10 rounded-[10px] font-semibold flex items-center justify-center shrink-0 text-[15px]"
+                      style={{ background: av.bg, color: av.text }}
+                      aria-hidden="true"
                     >
-                      Follow-up
-                      <span className="material-symbols-outlined" style={{ fontSize: '12px' }}>arrow_forward</span>
-                    </span>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                      {(job.companyName?.[0] ?? '?').toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-semibold leading-tight truncate" style={{ color: 'var(--apple-text-primary)' }}>
+                        {job.companyName}
+                      </p>
+                      <p className="text-[13px] leading-tight truncate mt-0.5" style={{ color: 'var(--apple-text-secondary)' }}>
+                        {job.jobTitle}
+                      </p>
+                      <p className="text-[12px] mt-1 font-medium tabular-nums" style={{ color: 'var(--apple-text-tertiary)' }}>
+                        Applied {days}d ago
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12px] font-semibold shrink-0"
+                    style={{ background: 'rgba(0, 102, 204, 0.08)', color: 'var(--apple-link-blue)' }}
+                  >
+                    <span>Review</span>
+                    <ArrowRightIcon size={13} />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
-        {/* Zero-Data Empty State */}
-        {!loading && !error && total === 0 && <EmptyState isFiltered={false} />}
-      </main>
+      {!loading && !error && total === 0 && <EmptyState isFiltered={false} />}
     </div>
   );
 }

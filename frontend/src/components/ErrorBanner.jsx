@@ -1,40 +1,41 @@
+import { AlertCircleIcon, RefreshIcon } from './Icons';
+
 /**
- * iOS-style error alert with retry button
+ * Accessible inline error banner with retry action.
  */
 export default function ErrorBanner({ message, onRetry }) {
   return (
     <div
-      className="rounded-[16px] p-3.5 flex items-start gap-3 animate-fadeIn"
+      role="alert"
+      className="rounded-[14px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in backdrop-blur-md"
       style={{
-        background: 'rgba(255,59,48,0.08)',
-        border: '0.5px solid rgba(255,59,48,0.20)',
+        background: 'rgba(200, 30, 30, 0.06)',
+        border: '1px solid rgba(200, 30, 30, 0.20)',
       }}
     >
-      <span
-        className="material-symbols-outlined shrink-0 mt-0.5"
-        style={{ fontSize: '20px', color: '#FF3B30', fontVariationSettings: "'FILL' 1" }}
-      >
-        error
-      </span>
-      <div className="flex-1 min-w-0">
-        <p
-          className="text-[13px] font-semibold leading-snug break-words"
-          style={{ color: '#FF3B30' }}
-        >
-          {message || 'Unable to connect to the database.'}
-        </p>
-        <p className="text-[11px] mt-0.5" style={{ color: 'rgba(255,59,48,0.65)' }}>
-          Please ensure your Express server and MongoDB are healthy.
-        </p>
+      <div className="flex items-start gap-3 min-w-0">
+        <span className="shrink-0 mt-0.5" style={{ color: 'var(--apple-accent-red)' }}>
+          <AlertCircleIcon size={18} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[14px] font-semibold leading-snug break-words" style={{ color: 'var(--apple-accent-red)' }}>
+            {message || 'Unable to connect to the server.'}
+          </p>
+          <p className="text-[12px] mt-0.5" style={{ color: 'var(--apple-text-secondary)' }}>
+            Verify the API server and database connection, then try again.
+          </p>
+        </div>
       </div>
+
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-150 active:scale-95"
-          style={{ background: 'rgba(255,59,48,0.12)', color: '#FF3B30' }}
+          className="btn-secondary shrink-0 self-start sm:self-center !min-h-[38px] !px-3.5 !text-[13px]"
+          style={{ color: 'var(--apple-accent-red)', borderColor: 'rgba(200, 30, 30, 0.24)' }}
         >
-          Retry
+          <RefreshIcon size={14} />
+          <span>Retry</span>
         </button>
       )}
     </div>

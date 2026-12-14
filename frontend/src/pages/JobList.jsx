@@ -1,59 +1,40 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useJobs } from '../hooks/useJobs';
+import { useAntigravityMotion } from '../hooks/useAntigravityMotion';
 import JobCard from '../components/JobCard';
 import { SkeletonCard } from '../components/SkeletonLoader';
 import ErrorBanner from '../components/ErrorBanner';
 import EmptyState from '../components/EmptyState';
+import { CloseIcon, PlusIcon, RefreshIcon, SearchIcon } from '../components/Icons';
 
-// ─── Filter Constants ─────────────────────────────────────────────────────────
 const STATUSES = ['All', 'Applied', 'Assessment', 'Interviewing', 'Offer', 'Ghosted', 'Rejected'];
-const SOURCES  = ['All Sources', 'LinkedIn', 'Wellfound', 'Company Website', 'Referral', 'Cold Email', 'Other'];
-
-// ─── Date Grouping Helper ─────────────────────────────────────────────────────
-const SECTION_ORDER = ['Last 7 Days', 'This Month', 'Older'];
+const SOURCES = ['All Sources', 'LinkedIn', 'Wellfound', 'Company Website', 'Referral', 'Cold Email', 'Other'];
+const SECTION_ORDER = ['Last 7 days', 'This month', 'Older'];
 
 function groupJob(job) {
   if (!job.dateApplied) return 'Older';
   const ms = Date.now() - new Date(job.dateApplied).getTime();
   const days = Math.floor(ms / 86_400_000);
-  if (days <= 7)  return 'Last 7 Days';
-  if (days <= 31) return 'This Month';
+  if (days <= 7) return 'Last 7 days';
+  if (days <= 31) return 'This month';
   return 'Older';
-}
-
-// ─── iOS Pill Chip ────────────────────────────────────────────────────────────
-function Chip({ label, active, onClick, small }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`shrink-0 transition-all duration-150 active:scale-[0.93] font-semibold select-none ${
-        small ? 'px-3 py-1 text-[10px] rounded-full' : 'px-3.5 py-1.5 text-[11px] rounded-full'
-      }`}
-      style={
-        active
-          ? { background: '#007AFF', color: '#FFFFFF' }
-          : { background: 'rgba(120,120,128,0.12)', color: '#3C3C43' }
-      }
-    >
-      {label}
-    </button>
-  );
 }
 
 export default function JobList() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const highlightId = searchParams.get('highlight');
+  const statusParam = searchParams.get('status');
+  const statusFilter = statusParam && STATUSES.includes(statusParam) ? statusParam : 'All';
   const highlightRef = useRef(null);
+  const containerRef = useRef(null);
 
-  const [statusFilter, setStatusFilter] = useState('All');
   const [sourceFilter, setSourceFilter] = useState('All Sources');
-  const [sort, setSort]     = useState('newest');
+  const [sort, setSort] = useState('newest');
   const [search, setSearch] = useState('');
 
-  const { jobs, loading, error, refetch, updateJobStatus } = useJobs({
+  const { jobs, loading, error, refetch, updateJobStatus, deleteJob } = useJobs({
     status: statusFilter,
     source: sourceFilter,
     sort,
@@ -83,233 +64,259 @@ export default function JobList() {
     })).filter((g) => g.items.length > 0);
   }, [visibleJobs]);
 
+  useAntigravityMotion(containerRef, [loading, groups.length, statusFilter, sourceFilter, sort]);
+
   const hasActiveFilters = statusFilter !== 'All' || sourceFilter !== 'All Sources' || search.trim() !== '';
 
-  const clearFilters = () => {
-    setStatusFilter('All');
+  function handleStatusSelect(status) {
+    const next = new URLSearchParams(searchParams);
+    if (status === 'All') {
+      next.delete('status');
+    } else {
+      next.set('status', status);
+    }
+    setSearchParams(next, { replace: true });
+  }
+
+  function clearFilters() {
     setSourceFilter('All Sources');
     setSearch('');
-  };
+    setSearchParams({}, { replace: true });
+  }
 
   return (
-    <div className="flex flex-col min-h-full pb-6">
-
-      {/* ── iOS Navigation Bar ─────────────────────────────────────────────── */}
-      <header
-        className="sticky top-0 z-40 flex items-center justify-between px-4 py-3 md:px-8 md:py-4"
-        style={{
-          background: 'rgba(242,242,247,0.88)',
-          backdropFilter: 'blur(24px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-          borderBottom: '0.5px solid rgba(60,60,67,0.18)',
-        }}
-      >
-        <div className="w-full max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2">
-          <div
-            className="w-7 h-7 rounded-[8px] flex items-center justify-center text-[11px] font-bold text-white"
-            style={{ background: 'linear-gradient(145deg, #339DFF, #007AFF)' }}
-          >
-            JT
-          </div>
-          <span className="text-[17px] font-bold tracking-tight" style={{ color: '#000', letterSpacing: '-0.01em' }}>
-            Trckr
-          </span>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => navigate('/add')}
-          className="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-150 active:scale-90"
-          style={{ background: '#007AFF' }}
-          title="Add application"
-        >
-          <span
-            className="material-symbols-outlined text-white"
-            style={{ fontSize: '18px', fontVariationSettings: "'wght' 600" }}
-          >
-            add
-          </span>
-        </button>
-        </div>
-      </header>
-
-      {/* ── Main Canvas ──────────────────────────────────────────────────────── */}
-      <main className="px-4 pb-6 pt-4 space-y-4 flex-1 md:px-8 md:pt-6 md:space-y-6 md:max-w-6xl md:mx-auto">
-
-        {/* Title + Count */}
-        <section className="flex items-center justify-between">
-          <div className="flex items-baseline gap-2">
+    <div ref={containerRef} className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10 py-6 lg:py-8 space-y-6">
+      {/* ── Page Header ──────────────────────────────────────────────────── */}
+      <section className="ag-hero flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-baseline gap-2.5">
             <h1
-              className="text-[32px] font-bold tracking-tight"
-              style={{ color: '#000', letterSpacing: '-0.02em' }}
+              className="text-[32px] sm:text-[38px] font-bold leading-tight"
+              style={{ color: 'var(--apple-text-primary)' }}
             >
               Applications
             </h1>
             {!loading && (
               <span
-                className="text-[13px] font-semibold"
-                style={{ color: '#8E8E93' }}
+                className="text-[15px] font-medium tabular-nums"
+                style={{ color: 'var(--apple-text-secondary)' }}
               >
                 {visibleJobs.length}
               </span>
             )}
           </div>
+          <p className="text-[15px]" style={{ color: 'var(--apple-text-secondary)' }}>
+            Search, filter, and update status in place.
+          </p>
+        </div>
 
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={refetch}
             disabled={loading}
-            className="flex items-center gap-1 text-[13px] font-semibold transition-opacity active:opacity-50 disabled:opacity-30"
-            style={{ color: '#007AFF' }}
+            aria-label="Refresh applications"
+            title="Refresh"
+            className="btn-secondary !px-0 w-11 h-11 shrink-0"
           >
-            <span className={`material-symbols-outlined ${loading ? 'animate-spin' : ''}`} style={{ fontSize: '16px' }}>
-              refresh
-            </span>
-            Refresh
+            <RefreshIcon size={17} className={loading ? 'animate-spin' : ''} />
           </button>
-        </section>
 
-        {/* Error */}
-        {error && <ErrorBanner message={error} onRetry={refetch} />}
-
-        {/* ── iOS-style Search Bar ──────────────────────────────────────────── */}
-        <div className="relative w-full">
-          <span
-            className="absolute inset-y-0 left-3 flex items-center pointer-events-none"
-            style={{ color: '#8E8E93' }}
+          <button
+            type="button"
+            onClick={() => navigate('/add')}
+            className="btn-primary shrink-0"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: '17px' }}>search</span>
-          </span>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search company, role, or source…"
-            className="w-full h-10 pl-9 pr-8 text-[15px] rounded-[10px] outline-none transition-all duration-150 focus:ring-2"
-            style={{
-              background: 'rgba(120,120,128,0.12)',
-              color: '#000',
-              caretColor: '#007AFF',
-            }}
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              className="absolute inset-y-0 right-2.5 flex items-center transition-opacity active:opacity-50"
-              style={{ color: '#8E8E93' }}
+            <PlusIcon size={17} />
+            <span>Add application</span>
+          </button>
+        </div>
+      </section>
+
+      {error && <ErrorBanner message={error} onRetry={refetch} />}
+
+      {/* ── Unified Page-Level Control Bar ───────────────────────────────── */}
+      <section
+        aria-label="Application filters"
+        className="ag-hero apple-card p-3.5 sm:p-4 space-y-3"
+      >
+        <div className="flex flex-col md:flex-row md:items-center gap-3">
+          {/* Search Input */}
+          <div className="relative flex-1 min-w-0">
+            <label htmlFor="job-search" className="sr-only">
+              Search applications by company, role, or source
+            </label>
+            <span
+              className="absolute inset-y-0 left-3.5 flex items-center pointer-events-none"
+              style={{ color: 'var(--apple-text-secondary)' }}
             >
-              <span
-                className="w-4 h-4 rounded-full flex items-center justify-center"
-                style={{ background: 'rgba(60,60,67,0.3)' }}
+              <SearchIcon size={16} />
+            </span>
+            <input
+              id="job-search"
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search company, role, or source..."
+              className="w-full h-11 pl-10 pr-10 text-[14px] rounded-[10px] border border-transparent transition-colors duration-150"
+              style={{
+                background: 'var(--apple-bg-light-gray)',
+                color: 'var(--apple-text-primary)',
+              }}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+                className="absolute inset-y-0 right-1.5 w-9 flex items-center justify-center rounded-lg transition-opacity hover:opacity-75"
+                style={{ color: 'var(--apple-text-secondary)' }}
               >
-                <span className="material-symbols-outlined text-white" style={{ fontSize: '11px' }}>close</span>
-              </span>
-            </button>
-          )}
+                <CloseIcon size={15} />
+              </button>
+            )}
+          </div>
+
+          {/* Source Select & Sort Control */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex-1 sm:flex-initial">
+              <label htmlFor="source-filter" className="sr-only">
+                Filter by application source
+              </label>
+              <select
+                id="source-filter"
+                value={sourceFilter}
+                onChange={(e) => setSourceFilter(e.target.value)}
+                className="w-full sm:w-auto h-11 px-3.5 text-[13px] font-medium rounded-[10px] border border-[rgba(29,29,31,0.10)] bg-[#F5F5F7] text-[#1D1D1F] cursor-pointer"
+              >
+                {SOURCES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Sort order"
+              className="flex items-center p-1 rounded-[10px] shrink-0"
+              style={{ background: 'var(--apple-bg-light-gray)' }}
+            >
+              {[
+                ['newest', 'Newest'],
+                ['oldest', 'Oldest'],
+              ].map(([val, label]) => {
+                const active = sort === val;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setSort(val)}
+                    aria-pressed={active}
+                    className="px-3 min-h-[36px] text-[13px] font-medium rounded-[8px] transition-all duration-150 active:scale-[0.97]"
+                    style={
+                      active
+                        ? {
+                            background: 'var(--apple-bg-white)',
+                            color: 'var(--apple-text-primary)',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                          }
+                        : { color: 'var(--apple-text-secondary)' }
+                    }
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
-        {/* ── Filters ─────────────────────────────────────────────────────── */}
-        <div className="space-y-2.5">
-          {/* Status chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 -mx-4 px-4 no-scrollbar">
-            {STATUSES.map((s) => (
-              <Chip key={s} label={s} active={statusFilter === s} onClick={() => setStatusFilter(s)} />
-            ))}
-          </div>
-
-          {/* Sources + Sort */}
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 flex-1 min-w-0 no-scrollbar">
-              {SOURCES.map((s) => (
-                <Chip key={s} label={s} active={sourceFilter === s} onClick={() => setSourceFilter(s)} small />
-              ))}
-            </div>
-
-            {/* Segmented sort control */}
-            <div
-              className="shrink-0 flex items-center p-0.5 rounded-[8px]"
-              style={{ background: 'rgba(120,120,128,0.12)' }}
-            >
-              {[['newest', 'Newest'], ['oldest', 'Oldest']].map(([val, label]) => (
+        {/* Status Filter Pills */}
+        <div className="flex items-center justify-between gap-3 pt-1 border-t border-[rgba(29,29,31,0.06)]">
+          <div className="flex items-center gap-1.5 overflow-x-auto py-1 no-scrollbar flex-1 min-w-0">
+            {STATUSES.map((s) => {
+              const active = statusFilter === s;
+              return (
                 <button
-                  key={val}
+                  key={s}
                   type="button"
-                  onClick={() => setSort(val)}
-                  className="px-2 py-0.5 text-[10px] font-semibold rounded-[6px] transition-all duration-200 active:scale-95"
+                  onClick={() => handleStatusSelect(s)}
+                  aria-pressed={active}
+                  className="shrink-0 px-3.5 min-h-[36px] rounded-full text-[13px] font-medium transition-all duration-150 active:scale-[0.97]"
                   style={
-                    sort === val
-                      ? { background: '#FFFFFF', color: '#000', boxShadow: '0 1px 3px rgba(0,0,0,0.12)' }
-                      : { color: '#8E8E93' }
+                    active
+                      ? { background: 'var(--apple-bg-dark)', color: 'var(--apple-text-white)' }
+                      : { background: 'var(--apple-bg-light-gray)', color: 'var(--apple-text-secondary)' }
                   }
                 >
-                  {label}
+                  {s}
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
 
-          {/* Clear filters button */}
           {hasActiveFilters && (
             <button
               type="button"
               onClick={clearFilters}
-              className="text-[12px] font-semibold transition-opacity active:opacity-50"
-              style={{ color: '#FF3B30' }}
+              className="shrink-0 min-h-[36px] px-2.5 rounded-lg text-[13px] font-medium transition-opacity hover:opacity-75"
+              style={{ color: 'var(--apple-accent-red)' }}
             >
-              Clear all filters
+              Reset
             </button>
           )}
         </div>
+      </section>
 
-        {/* Loading */}
-        {loading && (
-          <div className="space-y-3 pt-1 md:space-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-4">
-            <SkeletonCard /><SkeletonCard /><SkeletonCard />
-          </div>
-        )}
+      {/* ── Loading Skeletons ────────────────────────────────────────────── */}
+      {loading && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      )}
 
-        {/* Empty */}
-        {!loading && !error && visibleJobs.length === 0 && (
-          <EmptyState isFiltered={hasActiveFilters} onClearFilters={clearFilters} />
-        )}
+      {/* ── Empty State ──────────────────────────────────────────────────── */}
+      {!loading && !error && visibleJobs.length === 0 && (
+        <EmptyState isFiltered={hasActiveFilters} onClearFilters={clearFilters} />
+      )}
 
-        {/* ── Job Groups ─────────────────────────────────────────────────────── */}
-        {!loading && !error && groups.length > 0 && (
-          <div className="space-y-5 pt-1">
-            {groups.map(({ label, items }) => (
-              <section key={label} className="space-y-2.5">
-                <div className="flex items-center justify-between px-1">
-                  <h2
-                    className="text-[11px] font-semibold uppercase tracking-wider"
-                    style={{ color: '#8E8E93' }}
-                  >
-                    {label}
-                  </h2>
-                  <span className="text-[10px] font-medium" style={{ color: '#C7C7CC' }}>
-                    {items.length} {items.length === 1 ? 'app' : 'apps'}
-                  </span>
-                </div>
-                <div className="space-y-2.5 md:space-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-4">
-                  {items.map((job) => {
-                    const isHighlighted = job._id === highlightId;
-                    return (
-                      <JobCard
-                        key={job._id}
-                        job={job}
-                        onStatusUpdate={updateJobStatus}
-                        highlighted={isHighlighted}
-                        cardRef={isHighlighted ? highlightRef : null}
-                      />
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
-          </div>
-        )}
-      </main>
+      {/* ── Grouped Applications Grid ────────────────────────────────────── */}
+      {!loading && !error && groups.length > 0 && (
+        <div className="space-y-8">
+          {groups.map(({ label, items }) => (
+            <section key={label} className="ag-stagger-group space-y-3">
+              <div className="flex items-center justify-between px-0.5">
+                <h2 className="text-[14px] font-semibold" style={{ color: 'var(--apple-text-primary)' }}>
+                  {label}
+                </h2>
+                <span className="text-[13px] font-medium tabular-nums" style={{ color: 'var(--apple-text-secondary)' }}>
+                  {items.length} {items.length === 1 ? 'application' : 'applications'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {items.map((job) => {
+                  const isHighlighted = job._id === highlightId;
+                  return (
+                    <JobCard
+                      key={job._id}
+                      job={job}
+                      onStatusUpdate={updateJobStatus}
+                      onDelete={deleteJob}
+                      highlighted={isHighlighted}
+                      cardRef={isHighlighted ? highlightRef : null}
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

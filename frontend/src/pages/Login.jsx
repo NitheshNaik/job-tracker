@@ -1,40 +1,49 @@
-import { useState } from 'react';
+import { useState, useId, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useAntigravityMotion } from '../hooks/useAntigravityMotion';
+import {
+  AlertCircleIcon,
+  ArrowRightIcon,
+  LockIcon,
+  MailIcon,
+  SpinnerIcon,
+  TrackrLogo,
+} from '../components/Icons';
 
-// ─── iOS Filled Input ─────────────────────────────────────────────────────────
-function AuthInput({ label, icon, type = 'text', value, onChange, placeholder, autoComplete }) {
-  const [focused, setFocused] = useState(false);
+function AuthInput({ label, icon: Icon, type = 'text', value, onChange, placeholder, autoComplete }) {
+  const inputId = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: '#8E8E93' }}>
+      <label
+        htmlFor={inputId}
+        className="text-[13px] font-medium"
+        style={{ color: 'var(--apple-text-primary)' }}
+      >
         {label}
       </label>
       <div className="relative flex items-center">
-        {icon && (
+        {Icon && (
           <span
-            className="material-symbols-outlined absolute left-3 pointer-events-none transition-colors duration-150"
-            style={{ fontSize: '18px', color: focused ? '#007AFF' : '#8E8E93' }}
+            className="absolute left-3.5 pointer-events-none"
+            style={{ color: 'var(--apple-text-secondary)' }}
           >
-            {icon}
+            <Icon size={16} />
           </span>
         )}
         <input
+          id={inputId}
           type={type}
           value={value}
           onChange={onChange}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           placeholder={placeholder}
           autoComplete={autoComplete}
-          className="w-full h-[50px] text-[15px] rounded-[12px] outline-none transition-all duration-200"
+          className="w-full h-11 text-[15px] rounded-[10px] border border-transparent transition-colors duration-150"
           style={{
-            background: 'rgba(120,120,128,0.12)',
-            color: '#000',
-            paddingLeft: icon ? '2.75rem' : '1rem',
-            paddingRight: '1rem',
-            caretColor: '#007AFF',
-            boxShadow: focused ? 'inset 0 0 0 1.5px #007AFF' : 'none',
+            background: 'var(--apple-bg-light-gray)',
+            color: 'var(--apple-text-primary)',
+            paddingLeft: Icon ? '2.5rem' : '0.875rem',
+            paddingRight: '0.875rem',
           }}
         />
       </div>
@@ -44,12 +53,15 @@ function AuthInput({ label, icon, type = 'text', value, onChange, placeholder, a
 
 export default function Login() {
   const navigate = useNavigate();
+  const containerRef = useRef(null);
   const { login } = useAuth();
 
-  const [email,    setEmail]    = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error,    setError]    = useState('');
-  const [loading,  setLoading]  = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useAntigravityMotion(containerRef, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -70,111 +82,91 @@ export default function Login() {
 
   return (
     <div
-      className="min-h-dvh flex flex-col md:justify-center md:items-center md:py-12"
-      style={{ background: '#F2F2F7' }}
+      ref={containerRef}
+      className="min-h-dvh flex flex-col justify-center items-center px-4 py-10"
     >
-      {/* ── Top spacer / decorative header ─────────────────────────────────── */}
-      <div
-        className="flex-shrink-0 flex flex-col items-center justify-end px-6 pb-8 md:pt-0 md:min-h-0 md:pb-6"
-        style={{ paddingTop: 'max(4rem, env(safe-area-inset-top) + 2rem)', minHeight: '220px' }}
-      >
-        {/* App icon */}
-        <div
-          className="w-16 h-16 rounded-[18px] flex items-center justify-center text-white text-[20px] font-bold mb-4"
-          style={{
-            background: 'linear-gradient(145deg, #339DFF, #007AFF)',
-            boxShadow: '0 8px 24px rgba(0,122,255,0.35)',
-          }}
-        >
-          JT
+      <div className="w-full max-w-[400px] space-y-6">
+        <div className="ag-hero flex flex-col items-center text-center space-y-3">
+          <div className="isometric-tile">
+            <TrackrLogo size={48} />
+          </div>
+          <div className="space-y-1">
+            <h1
+              className="text-[28px] sm:text-[32px] font-bold leading-tight"
+              style={{ color: 'var(--apple-text-primary)' }}
+            >
+              Sign in to Trackr.
+            </h1>
+            <p className="text-[15px]" style={{ color: 'var(--apple-text-secondary)' }}>
+              Every application. Organized.
+            </p>
+          </div>
         </div>
-        <h1
-          className="text-[32px] font-bold text-center"
-          style={{ color: '#000', letterSpacing: '-0.02em', lineHeight: 1.1 }}
-        >
-          Welcome back.
-        </h1>
-        <p className="text-[15px] mt-1.5 text-center" style={{ color: '#8E8E93' }}>
-          Sign in to continue tracking your journey.
-        </p>
-      </div>
 
-      {/* ── Form card ────────────────────────────────────────────────────────── */}
-      <div className="flex-1 px-5 pb-10 space-y-4 md:flex-initial md:w-full md:max-w-md md:px-0 md:pb-0">
-        <div
-          className="rounded-[20px] p-5 space-y-4"
-          style={{
-            background: '#FFFFFF',
-            boxShadow: '0 1px 0 rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.06)',
-          }}
-        >
+        <div className="ag-hero apple-card p-6 space-y-4">
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <AuthInput
               label="Email"
-              icon="mail"
+              icon={MailIcon}
               type="email"
               value={email}
-              onChange={(e) => { setEmail(e.target.value); setError(''); }}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setError('');
+              }}
               placeholder="you@example.com"
               autoComplete="email"
             />
             <AuthInput
               label="Password"
-              icon="lock"
+              icon={LockIcon}
               type="password"
               value={password}
-              onChange={(e) => { setPassword(e.target.value); setError(''); }}
-              placeholder="••••••••"
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError('');
+              }}
+              placeholder="Enter your password"
               autoComplete="current-password"
             />
 
-            {/* Error message */}
             {error && (
               <div
+                role="alert"
                 className="flex items-center gap-2 px-3 py-2.5 rounded-[10px] text-[13px] font-medium"
-                style={{ background: 'rgba(255,59,48,0.10)', color: '#FF3B30' }}
+                style={{ background: 'rgba(200, 30, 30, 0.08)', color: 'var(--apple-accent-red)' }}
               >
-                <span className="material-symbols-outlined shrink-0" style={{ fontSize: '16px', fontVariationSettings: "'FILL' 1" }}>
-                  error
-                </span>
-                {error}
+                <AlertCircleIcon size={16} className="shrink-0" />
+                <span>{error}</span>
               </div>
             )}
 
-            {/* Submit */}
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-[52px] rounded-[14px] text-white text-[17px] font-semibold flex items-center justify-center gap-2 transition-all duration-200 active:scale-[0.97] disabled:opacity-60 disabled:cursor-not-allowed mt-2"
-              style={{
-                background: 'linear-gradient(180deg, #339DFF 0%, #007AFF 100%)',
-                boxShadow: '0 4px 16px rgba(0,122,255,0.4)',
-              }}
+              className="btn-primary w-full mt-2"
             >
               {loading ? (
                 <>
-                  <span className="material-symbols-outlined animate-spin" style={{ fontSize: '20px' }}>
-                    progress_activity
-                  </span>
-                  Signing in…
+                  <SpinnerIcon size={17} />
+                  <span>Signing in...</span>
                 </>
               ) : (
                 <>
-                  Sign In
-                  <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>arrow_forward</span>
+                  <span>Sign in</span>
+                  <ArrowRightIcon size={16} />
                 </>
               )}
             </button>
           </form>
         </div>
 
-        {/* Register link */}
-        <p className="text-center text-[14px]" style={{ color: '#8E8E93' }}>
-          Don't have an account?{' '}
+        <p className="ag-hero text-center text-[14px]" style={{ color: 'var(--apple-text-secondary)' }}>
+          Don&apos;t have an account?{' '}
           <Link
             to="/register"
-            className="font-semibold transition-opacity active:opacity-50"
-            style={{ color: '#007AFF' }}
+            className="font-semibold hover:underline"
+            style={{ color: 'var(--apple-link-blue)' }}
           >
             Create one
           </Link>
