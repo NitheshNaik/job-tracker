@@ -58,6 +58,11 @@ npm run dev            # nodemon on http://localhost:5000
 | `FRONTEND_URL` | Allowed CORS origin (`http://localhost:5173` in dev) |
 | `JWT_SECRET` | Token signing secret (min 32 chars) |
 | `JWT_EXPIRES_IN` | Token lifetime (e.g., `7d`) |
+| `SMTP_HOST` | SMTP server host for reset emails (optional in dev) |
+| `SMTP_PORT` | SMTP port, e.g., `587` (optional in dev) |
+| `SMTP_USER` | SMTP username (optional in dev) |
+| `SMTP_PASS` | SMTP password (optional in dev) |
+| `EMAIL_FROM` | Sender address for reset emails (optional in dev) |
 
 ### 2. Frontend Setup
 
@@ -86,6 +91,8 @@ npm run dev            # Vite dev server on http://localhost:5173
 | :--- | :--- | :--- |
 | `POST` | `/register` | Create account |
 | `POST` | `/login` | Authenticate, returns JWT |
+| `POST` | `/forgot-password` | Request password reset link (rate-limited) |
+| `POST` | `/reset-password/:token` | Reset password with valid single-use token |
 | `GET` | `/me` | Revalidate token (protected) |
 
 ### Jobs (`/api/jobs`)
