@@ -1,17 +1,18 @@
 import { useState, useId, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAntigravityMotion } from '../hooks/useAntigravityMotion';
 import {
   AlertCircleIcon,
   ArrowRightIcon,
+  CheckCircleIcon,
   LockIcon,
   MailIcon,
   SpinnerIcon,
   TrackrLogo,
 } from '../components/Icons';
 
-function AuthInput({ label, icon: Icon, type = 'text', value, onChange, placeholder, autoComplete }) {
+function AuthInput({ label, icon: Icon, type = 'text', value, onChange, placeholder, autoComplete, footer }) {
   const inputId = useId();
   return (
     <div className="flex flex-col gap-1.5">
@@ -47,12 +48,14 @@ function AuthInput({ label, icon: Icon, type = 'text', value, onChange, placehol
           }}
         />
       </div>
+      {footer}
     </div>
   );
 }
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const containerRef = useRef(null);
   const { login } = useAuth();
 
@@ -60,6 +63,10 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const resetSuccess = Boolean(location.state?.resetSuccess);
+  const resetMessage =
+    location.state?.resetMessage || 'Password updated. Sign in with your new password.';
 
   useAntigravityMotion(containerRef, []);
 
@@ -104,6 +111,17 @@ export default function Login() {
         </div>
 
         <div className="ag-hero apple-card p-6 space-y-4">
+          {resetSuccess && (
+            <div
+              role="status"
+              className="flex items-center gap-2 px-3 py-2.5 rounded-[10px] text-[13px] font-medium"
+              style={{ background: 'rgba(30, 126, 52, 0.08)', color: 'var(--apple-accent-green)' }}
+            >
+              <CheckCircleIcon size={16} className="shrink-0" />
+              <span>{resetMessage}</span>
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <AuthInput
               label="Email"
@@ -128,6 +146,17 @@ export default function Login() {
               }}
               placeholder="Enter your password"
               autoComplete="current-password"
+              footer={
+                <div className="flex justify-end pt-0.5">
+                  <Link
+                    to="/forgot-password"
+                    className="text-[12px] font-medium hover:underline"
+                    style={{ color: 'var(--apple-link-blue)' }}
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
+              }
             />
 
             {error && (
