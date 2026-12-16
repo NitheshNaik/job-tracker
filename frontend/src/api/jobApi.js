@@ -29,7 +29,9 @@ api.interceptors.response.use(
       // Only redirect if we're not already on an auth page
       const isAuthRoute =
         window.location.pathname === '/login' ||
-        window.location.pathname === '/register';
+        window.location.pathname === '/register' ||
+        window.location.pathname === '/forgot-password' ||
+        window.location.pathname.startsWith('/reset-password');
 
       if (!isAuthRoute) {
         localStorage.removeItem('token');

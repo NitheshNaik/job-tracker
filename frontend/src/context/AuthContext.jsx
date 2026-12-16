@@ -73,6 +73,34 @@ export function AuthProvider({ children }) {
     }
   }, [saveSession]);
 
+  // ── requestPasswordReset(email) → { success, data?, error? } ─────────────
+  const requestPasswordReset = useCallback(async (email) => {
+    try {
+      const res = await api.post('/auth/forgot-password', { email });
+      return { success: true, data: res.data?.data };
+    } catch (err) {
+      const msg =
+        err.response?.data?.error ||
+        (err.code === 'ERR_NETWORK' ? 'Cannot connect to server.' : 'Unable to process request.');
+      return { success: false, error: msg };
+    }
+  }, []);
+
+  // ── resetPassword(token, password) → { success, message?, error? } ───────
+  const resetPassword = useCallback(async (resetToken, password) => {
+    try {
+      const res = await api.post(`/auth/reset-password/${encodeURIComponent(resetToken)}`, {
+        password,
+      });
+      return { success: true, message: res.data?.data?.message };
+    } catch (err) {
+      const msg =
+        err.response?.data?.error ||
+        (err.code === 'ERR_NETWORK' ? 'Cannot connect to server.' : 'Unable to reset password.');
+      return { success: false, error: msg };
+    }
+  }, []);
+
   // ── logout() — clears session, redirects to /login ───────────────────────
   const logout = useCallback(() => {
     localStorage.removeItem('token');
@@ -82,7 +110,18 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, logout, register }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        loading,
+        login,
+        logout,
+        register,
+        requestPasswordReset,
+        resetPassword,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
