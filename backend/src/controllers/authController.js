@@ -1,10 +1,16 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import sendEmail from '../utils/sendEmail.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const ok   = (res, data, status = 200) => res.status(status).json({ success: true,  data });
 const fail = (res, error, status = 400) => res.status(status).json({ success: false, error });
+
+const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
+const GENERIC_RESET_MESSAGE =
+  'If an account exists for this email, a reset link has been sent';
 
 /**
  * Sign a JWT for a given user ID.
@@ -29,6 +35,10 @@ function safeUser(user) {
     email: user.email,
     createdAt: user.createdAt,
   };
+}
+
+function hashResetToken(rawToken) {
+  return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
 // ─── POST /api/auth/register ──────────────────────────────────────────────────
@@ -92,6 +102,92 @@ export const login = async (req, res) => {
   } catch (err) {
     console.error('[authController.login]', err);
     return fail(res, 'Server error during login.', 500);
+  }
+};
+
+// ─── POST /api/auth/forgot-password ───────────────────────────────────────────
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+    const normalizedEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
+
+    if (!normalizedEmail || !EMAIL_REGEX.test(normalizedEmail)) {
+      return fail(res, 'Please enter a valid email address.', 400);
+    }
+
+    const user = await User.findOne({ email: normalizedEmail });
+    if (!user) {
+      return ok(res, { message: GENERIC_RESET_MESSAGE });
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    user.resetPasswordToken = hashResetToken(rawToken);
+    user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
+    await user.save({ validateBeforeSave: false });
+
+    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '');
+    const resetUrl = `${frontendUrl}/reset-password/${rawToken}`;
+
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: 'Reset your Trackr password',
+        text: `You requested a password reset. Open this link within 15 minutes to set a new password:\n\n${resetUrl}\n\nIf you did not request this, you can safely ignore this email.`,
+        html: `<p>You requested a password reset for your Trackr account.</p><p><a href="${resetUrl}">Reset your password</a> (valid for 15 minutes).</p><p>If you did not request this, you can safely ignore this email.</p>`,
+      });
+    } catch (emailErr) {
+      user.resetPasswordToken = undefined;
+      user.resetPasswordExpires = undefined;
+      await user.save({ validateBeforeSave: false });
+      console.error('[authController.forgotPassword] Email send failed:', emailErr.message);
+    }
+
+    return ok(res, { message: GENERIC_RESET_MESSAGE });
+  } catch (err) {
+    console.error('[authController.forgotPassword]', err);
+    return ok(res, { message: GENERIC_RESET_MESSAGE });
+  }
+};
+
+// ─── POST /api/auth/reset-password/:token ─────────────────────────────────────
+export const resetPassword = async (req, res) => {
+  try {
+    const rawToken = req.params.token;
+    const { password } = req.body;
+
+    if (!rawToken || !rawToken.trim()) {
+      return fail(res, 'Reset link is invalid or has expired', 400);
+    }
+
+    const hashedToken = hashResetToken(rawToken.trim());
+
+    const user = await User.findOne({
+      resetPasswordToken: hashedToken,
+      resetPasswordExpires: { $gt: Date.now() },
+    }).select('+resetPasswordToken +resetPasswordExpires');
+
+    if (!user) {
+      return fail(res, 'Reset link is invalid or has expired', 400);
+    }
+
+    if (!password || typeof password !== 'string' || password.length < 6) {
+      return fail(res, 'Password must be at least 6 characters', 400);
+    }
+
+    // Reuses User schema pre('save') bcrypt hashing hook
+    user.password = password;
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
+    await user.save();
+
+    return ok(res, { message: 'Password reset successful. You can now sign in.' });
+  } catch (err) {
+    if (err.name === 'ValidationError') {
+      const msg = Object.values(err.errors)[0]?.message ?? err.message;
+      return fail(res, msg, 400);
+    }
+    console.error('[authController.resetPassword]', err);
+    return fail(res, 'Server error while resetting password.', 500);
   }
 };
 
