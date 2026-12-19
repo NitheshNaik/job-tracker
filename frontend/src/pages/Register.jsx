@@ -113,9 +113,9 @@ export default function Register() {
     >
       <div className="w-full max-w-[420px] space-y-6">
         <div className="ag-hero flex flex-col items-center text-center space-y-3">
-          <div className="isometric-tile">
+          <Link to="/" aria-label="Back to Trackr home" className="isometric-tile rounded-[12px]">
             <TrackrLogo size={48} />
-          </div>
+          </Link>
           <div className="space-y-1">
             <h1
               className="text-[28px] sm:text-[32px] font-bold leading-tight"

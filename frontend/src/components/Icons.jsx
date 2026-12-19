@@ -221,3 +221,31 @@ export function SpinnerIcon({ size = 18, className = '' }) {
     </svg>
   );
 }
+
+export function ClockIcon({ size = 18, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} {...defaults}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  );
+}
+
+export function SlidersIcon({ size = 18, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} {...defaults}>
+      <path d="M4 7h16M4 17h16" />
+      <circle cx="9" cy="7" r="2.5" fill="var(--apple-bg-white)" />
+      <circle cx="15" cy="17" r="2.5" fill="var(--apple-bg-white)" />
+    </svg>
+  );
+}
+
+export function ShieldIcon({ size = 18, className = '' }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} {...defaults}>
+      <path d="M12 3l7 3v5.5c0 4.5-3 8.2-7 9.5-4-1.3-7-5-7-9.5V6l7-3z" />
+      <path d="M9.5 12l1.8 1.8 3.5-3.8" />
+    </svg>
+  );
+}

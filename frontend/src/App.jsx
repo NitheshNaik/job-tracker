@@ -5,6 +5,7 @@ import { SpinnerIcon, TrackrLogo } from './components/Icons';
 import Dashboard from './pages/Dashboard';
 import AddJob from './pages/AddJob';
 import JobList from './pages/JobList';
+import Landing from './pages/Landing';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
@@ -40,6 +41,12 @@ function AuthRoute({ children }) {
   if (loading) return <SplashLoader />;
   if (token) return <Navigate to="/" replace />;
   return children;
+}
+
+function HomeRoute() {
+  const { token, loading } = useAuth();
+  if (loading) return <SplashLoader />;
+  return token ? <Dashboard /> : <Landing />;
 }
 
 function SpatialBackdrop() {
@@ -84,7 +91,7 @@ function AppShell() {
           <Route path="/forgot-password" element={<AuthRoute><ForgotPassword /></AuthRoute>} />
           <Route path="/reset-password/:token" element={<AuthRoute><ResetPassword /></AuthRoute>} />
 
-          <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/" element={<HomeRoute />} />
           <Route path="/add" element={<ProtectedRoute><AddJob /></ProtectedRoute>} />
           <Route path="/jobs" element={<ProtectedRoute><JobList /></ProtectedRoute>} />
 
