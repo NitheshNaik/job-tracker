@@ -6,31 +6,62 @@ import JobApplication from '../models/JobApplication.js';
 const ok   = (res, data, status = 200) => res.status(status).json({ success: true,  data });
 const fail = (res, error, status = 500) => res.status(status).json({ success: false, error });
 
+// Only these fields can be set by a client. Anything else in the body — most
+// importantly `user` and `_id` — is ignored.
+const EDITABLE_FIELDS = [
+  'companyName', 'jobTitle', 'jobLink', 'source', 'resumeUsed',
+  'referralContact', 'status', 'dateApplied', 'nextSteps', 'notes',
+];
+
+// Accepted alternative names → schema field
+const ALIASES = {
+  company: 'companyName',
+  title: 'jobTitle',
+  position: 'jobTitle',
+  link: 'jobLink',
+  url: 'jobLink',
+  resume: 'resumeUsed',
+};
+
+function pickJobFields(body = {}) {
+  const data = {};
+  for (const field of EDITABLE_FIELDS) {
+    if (body[field] !== undefined) data[field] = body[field];
+  }
+  for (const [alias, field] of Object.entries(ALIASES)) {
+    if (body[alias] && !data[field]) data[field] = body[alias];
+  }
+  // An empty date means "not provided": use the default / keep the current value
+  if (!data.dateApplied) delete data.dateApplied;
+  return data;
+}
+
+/** Turn Mongoose errors into a short message, or null if it isn't a client error. */
+function clientError(err) {
+  if (err.name === 'ValidationError') {
+    const first = Object.values(err.errors)[0];
+    return first?.name === 'CastError' ? `Invalid value for ${first.path}` : first?.message ?? err.message;
+  }
+  if (err.name === 'CastError') {
+    return err.path === '_id' ? 'Invalid job application ID' : `Invalid value for ${err.path}`;
+  }
+  return null;
+}
+
+function handleError(res, err, fallback) {
+  const message = clientError(err);
+  if (message) return fail(res, message, 400);
+  console.error('[jobController]', err);
+  return fail(res, fallback);
+}
+
 // ─── POST /api/jobs ───────────────────────────────────────────────────────────
 export const createJob = async (req, res) => {
   try {
-    const data = { ...req.body };
-
-    // Support field name aliases (company / title / link / etc.)
-    if (data.company   && !data.companyName)     data.companyName     = data.company;
-    if (data.title     && !data.jobTitle)         data.jobTitle        = data.title;
-    if (data.position  && !data.jobTitle)         data.jobTitle        = data.position;
-    if (data.link      && !data.jobLink)          data.jobLink         = data.link;
-    if (data.url       && !data.jobLink)          data.jobLink         = data.url;
-    if (data.resume    && !data.resumeUsed)       data.resumeUsed      = data.resume;
-
-    // Clean empty string dates so Mongoose defaults kick in / avoids CastError
-    if (!data.dateApplied)  delete data.dateApplied;
-
-    // ── Bind to the authenticated user ────────────────────────────────────────
-    data.user = req.user.id;
-
-    const job = await JobApplication.create(data);
+    const job = await JobApplication.create({ ...pickJobFields(req.body), user: req.user.id });
     return ok(res, job, 201);
   } catch (err) {
-    if (err.name === 'ValidationError') return fail(res, err.message, 400);
-    if (err.name === 'CastError')       return fail(res, `Invalid data for ${err.path}`, 400);
-    return fail(res, err.message || 'Server error while creating job application');
+    return handleError(res, err, 'Server error while creating job application');
   }
 };
 
@@ -42,42 +73,46 @@ export const getJobs = async (req, res) => {
 
     // ── Always scope to the current user ──────────────────────────────────────
     const filter = { user: req.user.id };
-    if (status && status !== 'All')          filter.status = status;
-    if (source && source !== 'All Sources')  filter.source = source;
+    if (status && status !== 'All')          filter.status = String(status);
+    if (source && source !== 'All Sources')  filter.source = String(source);
 
     const sortOrder = sort === 'oldest' ? 1 : -1;
 
     const jobs = await JobApplication
       .find(filter)
-      .sort({ createdAt: sortOrder, dateApplied: sortOrder });
+      .sort({ dateApplied: sortOrder, createdAt: sortOrder });
 
     return ok(res, jobs);
   } catch (err) {
-    return fail(res, 'Server error while fetching job applications');
+    return handleError(res, err, 'Server error while fetching job applications');
+  }
+};
+
+// ─── GET /api/jobs/:id ────────────────────────────────────────────────────────
+export const getJob = async (req, res) => {
+  try {
+    const job = await JobApplication.findOne({ _id: req.params.id, user: req.user.id });
+    if (!job) return fail(res, 'Job application not found', 404);
+    return ok(res, job);
+  } catch (err) {
+    return handleError(res, err, 'Server error while fetching job application');
   }
 };
 
 // ─── PUT /api/jobs/:id ────────────────────────────────────────────────────────
 export const updateJob = async (req, res) => {
   try {
-    const data = { ...req.body };
-    if (data.company && !data.companyName) data.companyName = data.company;
-    if (data.title   && !data.jobTitle)   data.jobTitle    = data.title;
-    if (!data.dateApplied)  delete data.dateApplied;
-
     // Scope to owner — prevents users editing each other's applications
     const job = await JobApplication.findOneAndUpdate(
       { _id: req.params.id, user: req.user.id },
-      data,
+      { $set: pickJobFields(req.body) },
       { new: true, runValidators: true }
     );
 
     if (!job) return fail(res, 'Job application not found', 404);
     return ok(res, job);
   } catch (err) {
-    if (err.name === 'ValidationError') return fail(res, err.message, 400);
-    if (err.name === 'CastError')       return fail(res, 'Invalid job application ID', 400);
-    return fail(res, 'Server error while updating job application');
+    return handleError(res, err, 'Server error while updating job application');
   }
 };
 
@@ -93,8 +128,7 @@ export const deleteJob = async (req, res) => {
     if (!job) return fail(res, 'Job application not found', 404);
     return ok(res, { message: 'Job application deleted successfully' });
   } catch (err) {
-    if (err.name === 'CastError') return fail(res, 'Invalid job application ID', 400);
-    return fail(res, 'Server error while deleting job application');
+    return handleError(res, err, 'Server error while deleting job application');
   }
 };
 
@@ -134,6 +168,7 @@ export const getJobStats = async (req, res) => {
 
           needingFollowUp: [
             { $match: { status: 'Applied', dateApplied: { $lt: followUpCutoff } } },
+            { $sort: { dateApplied: 1 } }, // longest wait first
             { $project: { _id: 1, companyName: 1, jobTitle: 1, dateApplied: 1 } },
           ],
         },
@@ -148,7 +183,8 @@ export const getJobStats = async (req, res) => {
       if (_id) statusCounts[_id] = count;
     }
 
-    const responded    = (statusCounts.Interviewing ?? 0) + (statusCounts.Offer ?? 0) + (statusCounts.Rejected ?? 0);
+    // Anything the company sent back counts as a response, including an assessment
+    const responded    = (statusCounts.Assessment ?? 0) + (statusCounts.Interviewing ?? 0) + (statusCounts.Offer ?? 0) + (statusCounts.Rejected ?? 0);
     const responseRate  = totalApplied > 0 ? Math.round((responded / totalApplied) * 1000) / 10 : 0;
     const rejectionRate = totalApplied > 0 ? Math.round(((statusCounts.Rejected ?? 0) / totalApplied) * 1000) / 10 : 0;
 

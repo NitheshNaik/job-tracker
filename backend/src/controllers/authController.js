@@ -8,6 +8,8 @@ import sendEmail from '../utils/sendEmail.js';
 const ok   = (res, data, status = 200) => res.status(status).json({ success: true,  data });
 const fail = (res, error, status = 400) => res.status(status).json({ success: false, error });
 
+const isText = (v) => typeof v === 'string' && v.length > 0;
+
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 const GENERIC_RESET_MESSAGE =
   'If an account exists for this email, a reset link has been sent';
@@ -47,8 +49,11 @@ export const register = async (req, res) => {
     const { name = '', email, password } = req.body;
 
     // Basic presence checks (Mongoose also validates, but nice to give clear msgs)
-    if (!email || !password) {
+    if (!isText(email) || !isText(password)) {
       return fail(res, 'Email and password are required.', 400);
+    }
+    if (typeof name !== 'string') {
+      return fail(res, 'Name must be text.', 400);
     }
 
     // Check for duplicate email
@@ -81,7 +86,7 @@ export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (!isText(email) || !isText(password)) {
       return fail(res, 'Email and password are required.', 400);
     }
 

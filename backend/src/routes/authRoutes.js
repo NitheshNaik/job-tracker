@@ -22,11 +22,24 @@ const forgotPasswordLimiter = rateLimit({
   },
 });
 
+// Slows down password guessing. Successful sign-ins don't count.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Too many failed sign-in attempts. Please try again in 15 minutes.',
+  },
+});
+
 // POST /api/auth/register               — create account
 router.post('/register', register);
 
 // POST /api/auth/login                  — authenticate & get token
-router.post('/login', login);
+router.post('/login', loginLimiter, login);
 
 // POST /api/auth/forgot-password        — request password reset link (rate-limited)
 router.post('/forgot-password', forgotPasswordLimiter, forgotPassword);

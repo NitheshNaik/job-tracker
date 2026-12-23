@@ -28,6 +28,8 @@ const jobApplicationSchema = new mongoose.Schema(
       type: String,
       trim: true,
       alias: 'link',
+      // Rendered as a clickable link, so only web URLs are allowed
+      match: [/^https?:\/\/\S+$/i, 'Job link must start with http:// or https://'],
     },
 
     source: {
@@ -40,6 +42,11 @@ const jobApplicationSchema = new mongoose.Schema(
       type: String,
       trim: true,
       alias: 'resume',
+    },
+
+    referralContact: {
+      type: String,
+      trim: true,
     },
 
     status: {
