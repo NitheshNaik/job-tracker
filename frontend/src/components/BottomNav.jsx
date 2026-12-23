@@ -23,8 +23,8 @@ export default function BottomNav() {
   const displayEmail = user?.email || '';
 
   function handleLogout() {
+    navigate('/', { replace: true });
     logout();
-    navigate('/login', { replace: true });
   }
 
   return (

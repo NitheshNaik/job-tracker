@@ -43,4 +43,12 @@ api.interceptors.response.use(
   }
 );
 
+/** Turns any request failure into a message we can show the user. */
+export function getErrorMessage(err, fallback) {
+  const message = err.response?.data?.error;
+  if (typeof message === 'string') return message;
+  if (!err.response) return "Can't reach the server. Check your connection and try again.";
+  return fallback;
+}
+
 export default api;

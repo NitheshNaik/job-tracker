@@ -1,149 +1,71 @@
 import { useState, useEffect, useCallback } from 'react';
-import api from '../api/jobApi';
+import api, { getErrorMessage } from '../api/jobApi';
 
 /**
- * Custom hook to fetch job application statistics from GET /api/jobs/stats
+ * Loads `path` on mount. `loading` is only true until the first response;
+ * later refetches set `refreshing` so the page can keep showing its data.
  */
-export function useJobStats() {
-  const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+function useResource(path, fallbackError) {
+  const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [pending, setPending] = useState(true);
 
-  const fetchStats = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const load = useCallback(async () => {
     try {
-      const response = await api.get('/jobs/stats');
-      setStats(response.data?.data ?? null);
+      const response = await api.get(path);
+      setData(response.data?.data ?? null);
+      setError(null);
     } catch (err) {
-      const message =
-        err.response?.data?.error ||
-        (err.code === 'ERR_NETWORK'
-          ? 'Unable to connect to the database. Make sure backend server is running on port 5000.'
-          : 'Failed to fetch job stats.');
-      setError(message);
+      setError(getErrorMessage(err, fallbackError));
     } finally {
-      setLoading(false);
+      setPending(false);
     }
-  }, []);
+  }, [path, fallbackError]);
 
   useEffect(() => {
-    fetchStats();
-  }, [fetchStats]);
+    load();
+  }, [load]);
 
-  return { stats, loading, error, refetch: fetchStats };
+  const refetch = useCallback(() => {
+    setPending(true);
+    return load();
+  }, [load]);
+
+  return { data, setData, error, loading: pending && data === null, refreshing: pending, refetch };
 }
 
-/**
- * Custom hook to fetch and manage job applications from GET /api/jobs
- * @param {Object} options Filter and sort options
- */
-export function useJobs({ status = 'All', source = 'All Sources', sort = 'newest' } = {}) {
-  const [jobs, setJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+/** Dashboard statistics from GET /api/jobs/stats */
+export function useJobStats() {
+  const { data, error, loading, refreshing, refetch } = useResource('/jobs/stats', 'Could not load your dashboard.');
+  return { stats: data, error, loading, refreshing, refetch };
+}
 
-  const fetchJobs = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+const NO_JOBS = [];
+
+/** All of the user's applications. Filtering and sorting happen on the page. */
+export function useJobs() {
+  const { data, setData, error, loading, refreshing, refetch } = useResource('/jobs', 'Could not load your applications.');
+
+  const updateJobStatus = useCallback(async (id, status) => {
     try {
-      const params = {};
-      if (status && status !== 'All') params.status = status;
-      if (source && source !== 'All Sources') params.source = source;
-      if (sort) params.sort = sort;
-
-      const response = await api.get('/jobs', { params });
-      setJobs(Array.isArray(response.data?.data) ? response.data.data : []);
+      const response = await api.put(`/jobs/${id}`, { status });
+      const updated = response.data.data;
+      setData((prev) => prev.map((j) => (j._id === id ? updated : j)));
+      return { success: true };
     } catch (err) {
-      const message =
-        err.response?.data?.error ||
-        (err.code === 'ERR_NETWORK'
-          ? 'Unable to connect to the database. Make sure backend server is running on port 5000.'
-          : 'Failed to load job applications.');
-      setError(message);
-    } finally {
-      setLoading(false);
+      return { success: false, error: getErrorMessage(err, 'Could not update the status.') };
     }
-  }, [status, source, sort]);
+  }, [setData]);
 
-  useEffect(() => {
-    fetchJobs();
-  }, [fetchJobs]);
-
-  /**
-   * Optimistically / seamlessly updates status via PUT /api/jobs/:id
-   */
-  const updateJobStatus = useCallback(async (id, newStatus) => {
-    try {
-      const response = await api.put(`/jobs/${id}`, { status: newStatus });
-      const updated = response.data?.data;
-      if (updated) {
-        setJobs((prev) => prev.map((j) => (j._id === id ? updated : j)));
-      }
-      return { success: true, data: updated };
-    } catch (err) {
-      const errMsg = err.response?.data?.error || 'Failed to update status';
-      return { success: false, error: errMsg };
-    }
-  }, []);
-
-  /**
-   * Adds a new job application via POST /api/jobs
-   */
-  const addJob = useCallback(async (jobData) => {
-    try {
-      const payload = { ...jobData };
-
-      // Normalise aliases
-      if (payload.company && !payload.companyName) payload.companyName = payload.company;
-      if (payload.title && !payload.jobTitle) payload.jobTitle = payload.title;
-
-      // Clean empty optional strings
-      ['jobLink', 'resumeUsed', 'notes'].forEach((k) => {
-        if (!payload[k] || (typeof payload[k] === 'string' && !payload[k].trim())) {
-          delete payload[k];
-        }
-      });
-
-      const response = await api.post('/jobs', payload);
-      const created = response.data?.data;
-      if (created) {
-        setJobs((prev) => [created, ...prev]);
-      }
-      return { success: true, data: created };
-    } catch (err) {
-      const errMsg =
-        err.response?.data?.error ||
-        err.response?.data?.message ||
-        (err.code === 'ERR_NETWORK'
-          ? 'Network error: Cannot reach the backend API server. Is it running on port 5000?'
-          : err.message || 'Failed to add job application.');
-      return { success: false, error: errMsg };
-    }
-  }, []);
-
-  /**
-   * Deletes an application via DELETE /api/jobs/:id
-   */
   const deleteJob = useCallback(async (id) => {
     try {
       await api.delete(`/jobs/${id}`);
-      setJobs((prev) => prev.filter((j) => j._id !== id));
+      setData((prev) => prev.filter((j) => j._id !== id));
       return { success: true };
     } catch (err) {
-      const errMsg = err.response?.data?.error || 'Failed to delete job';
-      return { success: false, error: errMsg };
+      return { success: false, error: getErrorMessage(err, 'Could not delete the application.') };
     }
-  }, []);
+  }, [setData]);
 
-  return {
-    jobs,
-    loading,
-    error,
-    refetch: fetchJobs,
-    updateJobStatus,
-    addJob,
-    deleteJob,
-    setJobs,
-  };
+  return { jobs: data ?? NO_JOBS, loaded: data !== null, error, loading, refreshing, refetch, updateJobStatus, deleteJob };
 }

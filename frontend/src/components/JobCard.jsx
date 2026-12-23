@@ -1,320 +1,262 @@
-import { useState, useEffect } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useToast } from '../context/ToastContext';
+import { STATUSES, STATUS_STYLE, formatDate, getAvatarStyle } from '../lib/jobs';
 import {
+  ArrowRightIcon,
   CheckIcon,
   ChevronDownIcon,
   CloseIcon,
   DocumentIcon,
+  EditIcon,
   ExternalLinkIcon,
   SpinnerIcon,
   TrashIcon,
   UserIcon,
 } from './Icons';
 
-// ─── Accessible Status Badge Tokens ───────────────────────────────────────────
-const STATUS_BADGE = {
-  Applied:      { bg: 'rgba(110, 110, 115, 0.10)', text: '#3C3C43' },
-  Assessment:   { bg: 'rgba(180, 83, 9, 0.10)',    text: '#B45309' },
-  Interviewing: { bg: 'rgba(0, 102, 204, 0.10)',   text: '#0066CC' },
-  Offer:        { bg: 'rgba(30, 126, 52, 0.10)',   text: '#1E7E34' },
-  Ghosted:      { bg: 'rgba(134, 134, 139, 0.12)', text: '#6E6E73' },
-  Rejected:     { bg: 'rgba(200, 30, 30, 0.09)',   text: '#C81E1E' },
-};
+/**
+ * Bottom sheet on phones, centred dialog on larger screens. A native modal
+ * <dialog> sits above everything else and handles focus and Escape for us.
+ */
+function StatusPicker({ company, currentStatus, onSelect, onClose }) {
+  const ref = useRef(null);
 
-const AVATAR_PALETTE = [
-  { bg: 'rgba(0, 102, 204, 0.10)', text: '#0066CC' },
-  { bg: 'rgba(30, 126, 52, 0.10)', text: '#1E7E34' },
-  { bg: 'rgba(180, 83, 9, 0.10)',  text: '#B45309' },
-  { bg: 'rgba(29, 29, 31, 0.08)',  text: '#1D1D1F' },
-  { bg: 'rgba(15, 118, 110, 0.10)', text: '#0F766E' },
-  { bg: 'rgba(109, 40, 217, 0.10)', text: '#6D28D9' },
-];
-
-function getAvatarStyle(name = '') {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
-}
-
-function formatDate(dateStr) {
-  if (!dateStr) return 'Recently';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return 'Recently';
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-// ─── Status Picker Dialog / Bottom Sheet ──────────────────────────────────────
-function StatusPickerModal({ company, currentStatus, onSelect, onClose }) {
-  const statuses = ['Applied', 'Assessment', 'Interviewing', 'Offer', 'Ghosted', 'Rejected'];
-
-  useEffect(() => {
-    function onKeyDown(e) {
-      if (e.key === 'Escape') onClose();
-    }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={ref}
       aria-labelledby="status-dialog-title"
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4"
-      style={{ background: 'rgba(29, 29, 31, 0.36)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' }}
-      onClick={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => e.target === ref.current && onClose()}
+      className="fixed inset-x-0 top-auto bottom-0 m-0 w-full max-w-none sm:inset-0 sm:m-auto sm:h-fit sm:max-w-md rounded-t-[20px] sm:rounded-[18px] bg-white border border-[rgba(29,29,31,0.08)] backdrop:bg-[rgba(29,29,31,0.4)] animate-sheet-in sm:animate-modal-in"
+      style={{ boxShadow: 'var(--apple-shadow-modal)' }}
     >
-      <div
-        className="w-full sm:max-w-md rounded-t-[20px] sm:rounded-[18px] p-5 sm:p-6 space-y-4 apple-glass-white border border-[rgba(29,29,31,0.08)] animate-sheet-in sm:animate-modal-in"
-        style={{ boxShadow: 'var(--apple-shadow-modal)', paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="p-5 sm:p-6 space-y-4" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <h3 id="status-dialog-title" className="text-[17px] font-semibold" style={{ color: 'var(--apple-text-primary)' }}>
-              Update status
-            </h3>
-            <p className="text-[13px] mt-0.5 truncate" style={{ color: 'var(--apple-text-secondary)' }}>
-              {company}
-            </p>
+          <div className="min-w-0">
+            <h3 id="status-dialog-title" className="text-[17px] font-semibold">Update status</h3>
+            <p className="text-[13px] mt-0.5 truncate text-[#6E6E73]">{company}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close status dialog"
-            className="w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-[rgba(29,29,31,0.06)] active:scale-95"
-            style={{ color: 'var(--apple-text-secondary)' }}
+            aria-label="Close"
+            className="w-11 h-11 -mt-2 -mr-2 shrink-0 rounded-full flex items-center justify-center text-[#6E6E73] transition-colors hover:bg-[rgba(29,29,31,0.06)]"
           >
             <CloseIcon size={17} />
           </button>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          {statuses.map((s) => {
-            const badge = STATUS_BADGE[s] || STATUS_BADGE.Applied;
-            const isActive = s === currentStatus;
+          {STATUSES.map((s) => {
+            const style = STATUS_STYLE[s];
+            const active = s === currentStatus;
             return (
               <button
                 key={s}
                 type="button"
                 onClick={() => onSelect(s)}
-                className="min-h-[44px] px-3.5 py-2.5 rounded-[12px] text-[13px] font-semibold text-left flex items-center justify-between transition-all duration-150 active:scale-[0.97]"
+                aria-pressed={active}
+                className="min-h-[48px] px-3.5 rounded-[12px] text-[14px] font-semibold flex items-center justify-between transition-transform duration-150 active:scale-[0.97] hover:brightness-95"
                 style={{
-                  background: badge.bg,
-                  color: badge.text,
-                  boxShadow: isActive ? `inset 0 0 0 1.5px ${badge.text}` : 'none',
+                  background: style.bg,
+                  color: style.text,
+                  boxShadow: active ? `inset 0 0 0 1.5px ${style.text}` : 'none',
                 }}
               >
                 <span>{s}</span>
-                {isActive && <CheckIcon size={15} />}
+                {active && <CheckIcon size={15} />}
               </button>
             );
           })}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
 export default function JobCard({ job, onStatusUpdate, onDelete, highlighted, cardRef }) {
+  const showToast = useToast();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [updating, setUpdating] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
-  const company = job?.companyName?.trim() || 'Unknown Company';
-  const title = job?.jobTitle?.trim() || 'Untitled Role';
-  const status = job?.status || 'Applied';
-  const source = job?.source || 'Other';
-  const notes = job?.notes?.trim() || null;
-  const referral = job?.referralContact?.trim() || null;
-  const jobLink = job?.jobLink?.trim() || null;
-  const resume = job?.resumeUsed?.trim() || null;
+  const { companyName: company, jobTitle, status, source, notes, nextSteps, referralContact, resumeUsed } = job;
+  // Older records may hold anything here; only ever link to web URLs.
+  const jobLink = /^https?:\/\//i.test(job.jobLink || '') ? job.jobLink : null;
+  const avatar = getAvatarStyle(company);
+  const badge = STATUS_STYLE[status] || STATUS_STYLE.Applied;
 
-  const av = getAvatarStyle(company);
-  const badge = STATUS_BADGE[status] || STATUS_BADGE.Applied;
-  const busy = updating || deleting;
-
-  async function handleStatusSelect(newStatus) {
+  async function handleStatusSelect(next) {
     setPickerOpen(false);
-    if (newStatus === status) return;
-    setUpdating(true);
-    try {
-      await onStatusUpdate(job._id, newStatus);
-    } finally {
-      setUpdating(false);
-    }
+    if (next === status) return;
+    setBusy(true);
+    const result = await onStatusUpdate(job._id, next);
+    setBusy(false);
+    if (result.success) showToast('success', `${company} moved to ${next}.`);
+    else showToast('error', result.error);
   }
 
-  async function handleConfirmDelete() {
-    if (!onDelete) return;
-    setDeleting(true);
-    try {
-      await onDelete(job._id);
-    } finally {
-      setDeleting(false);
-      setConfirmDelete(false);
-    }
+  async function handleDelete() {
+    setBusy(true);
+    const result = await onDelete(job._id);
+    setBusy(false);
+    setConfirmDelete(false);
+    if (result.success) showToast('success', `${company} application deleted.`);
+    else showToast('error', result.error);
   }
 
   return (
     <>
       <article
         ref={cardRef}
-        className="ag-stagger-item apple-card apple-card-interactive p-5 flex flex-col justify-between gap-3.5"
+        aria-busy={busy}
+        className="apple-card p-5 flex flex-col justify-between gap-3.5 min-w-0 scroll-mt-20 hover:!border-[rgba(29,29,31,0.2)]"
         style={{
-          boxShadow: highlighted
-            ? '0 0 0 2px var(--apple-link-blue), var(--apple-shadow-hover)'
-            : undefined,
+          boxShadow: highlighted ? '0 0 0 2px var(--apple-link-blue), var(--apple-shadow-hover)' : undefined,
           opacity: busy ? 0.6 : 1,
           pointerEvents: busy ? 'none' : 'auto',
         }}
       >
-        <div className="space-y-3">
-          {/* Top Row */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div
-                className="w-10 h-10 rounded-[10px] flex items-center justify-center font-semibold text-[15px] shrink-0 uppercase"
-                style={{ background: av.bg, color: av.text }}
-                aria-hidden="true"
-              >
-                {company[0]}
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <h3
-                    className="text-[15px] font-semibold leading-snug truncate"
-                    style={{ color: 'var(--apple-text-primary)' }}
-                  >
-                    {company}
-                  </h3>
-                  {jobLink && (
-                    <a
-                      href={jobLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Open job posting for ${company}`}
-                      title="Open job posting"
-                      className="shrink-0 inline-flex items-center justify-center w-6 h-6 rounded-md transition-colors hover:bg-[rgba(0,102,204,0.08)]"
-                      style={{ color: 'var(--apple-link-blue)' }}
-                    >
-                      <ExternalLinkIcon size={13} />
-                    </a>
-                  )}
-                </div>
-                <p
-                  className="text-[13px] leading-snug truncate mt-0.5"
-                  style={{ color: 'var(--apple-text-secondary)' }}
-                >
-                  {title}
-                </p>
-              </div>
+        <div className="space-y-3 min-w-0">
+          <div className="flex items-start gap-3">
+            <div
+              className="w-10 h-10 rounded-[10px] flex items-center justify-center font-semibold text-[15px] shrink-0 uppercase"
+              style={{ background: avatar.bg, color: avatar.text }}
+              aria-hidden="true"
+            >
+              {company[0]}
             </div>
-
+            <div className="min-w-0 flex-1">
+              <h3 className="text-[15px] font-semibold leading-snug line-clamp-2 break-words" title={company}>{company}</h3>
+              <p className="text-[13px] leading-snug line-clamp-2 mt-0.5 text-[#6E6E73]" title={jobTitle}>{jobTitle}</p>
+            </div>
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
-              aria-label={`Status: ${status}. Click to change status`}
-              className="inline-flex items-center gap-1 px-2.5 min-h-[30px] rounded-full text-[12px] font-semibold shrink-0 transition-all duration-150 active:scale-[0.96] hover:brightness-95"
+              aria-label={`Status: ${status}. Change status for ${company}`}
+              className="inline-flex items-center gap-1 px-3 min-h-[34px] rounded-full text-[12px] font-semibold shrink-0 transition-transform duration-150 active:scale-[0.96] hover:brightness-95"
               style={{ background: badge.bg, color: badge.text }}
             >
-              {updating ? <SpinnerIcon size={12} /> : null}
+              {busy && <SpinnerIcon size={12} />}
               <span>{status}</span>
               <ChevronDownIcon size={12} />
             </button>
           </div>
 
-          {/* Optional Metadata Tags */}
-          {(referral || resume) && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {referral && (
-                <span
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] text-[11px] font-medium max-w-[190px]"
-                  style={{ background: 'var(--apple-bg-light-gray)', color: 'var(--apple-text-secondary)' }}
-                >
+          {nextSteps && (
+            <p className="flex items-start gap-1.5 text-[13px] leading-relaxed break-words">
+              <ArrowRightIcon size={13} className="shrink-0 mt-[4px] text-[#0066CC]" />
+              <span className="min-w-0 break-words"><span className="font-semibold">Next:</span> {nextSteps}</span>
+            </p>
+          )}
+
+          {(referralContact || resumeUsed) && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-medium text-[#6E6E73]">
+              {referralContact && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] max-w-full bg-[#F0F0F3]">
                   <UserIcon size={11} className="shrink-0" />
-                  <span className="truncate">Ref: {referral}</span>
+                  <span className="truncate">{referralContact}</span>
                 </span>
               )}
-              {resume && (
-                <span
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] text-[11px] font-medium max-w-[160px]"
-                  style={{ background: 'rgba(0, 102, 204, 0.08)', color: 'var(--apple-link-blue)' }}
-                >
+              {resumeUsed && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[8px] max-w-full bg-[#F0F0F3]">
                   <DocumentIcon size={11} className="shrink-0" />
-                  <span className="truncate">{resume}</span>
+                  <span className="truncate">{resumeUsed}</span>
                 </span>
               )}
             </div>
           )}
 
-          {/* Optional Expandable Notes */}
           {notes && (
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
-              className="w-full text-left text-[13px] leading-relaxed rounded-[10px] px-3 py-2 transition-colors hover:bg-[rgba(118,118,128,0.12)]"
-              style={{ background: 'var(--apple-bg-light-gray)', color: 'var(--apple-text-primary)' }}
+              className="w-full text-left text-[13px] leading-relaxed rounded-[10px] px-3 py-2 bg-[#F5F5F7] transition-colors hover:bg-[#EDEDF0]"
             >
-              <span className={expanded ? 'break-words block' : 'line-clamp-2 block'}>
-                <span className="font-medium" style={{ color: 'var(--apple-text-secondary)' }}>
-                  Notes:{' '}
-                </span>
+              <span className={expanded ? 'block break-words whitespace-pre-line' : 'line-clamp-2 break-words'}>
                 {notes}
               </span>
             </button>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="pt-3 flex items-center justify-between gap-2 border-t border-[rgba(29,29,31,0.08)]">
-          <span
-            className="text-[12px] font-medium truncate tabular-nums"
-            style={{ color: 'var(--apple-text-secondary)' }}
-          >
-            {source} · {formatDate(job.dateApplied)}
-          </span>
-
-          {onDelete && (
-            confirmDelete ? (
-              <div className="flex items-center gap-1.5 shrink-0">
+        <div className="pt-2.5 flex items-center justify-between gap-2 min-h-[47px] border-t border-[rgba(29,29,31,0.08)]">
+          {confirmDelete ? (
+            <>
+              <span className="text-[13px] font-medium">Delete this application?</span>
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
+                  autoFocus
                   onClick={() => setConfirmDelete(false)}
-                  className="px-2.5 min-h-[30px] rounded-full text-[12px] font-medium transition-colors hover:bg-[rgba(29,29,31,0.06)]"
-                  style={{ color: 'var(--apple-text-secondary)' }}
+                  className="px-3 min-h-[36px] rounded-full text-[13px] font-medium text-[#6E6E73] transition-colors hover:bg-[rgba(29,29,31,0.06)]"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
-                  onClick={handleConfirmDelete}
-                  className="px-2.5 min-h-[30px] rounded-full text-[12px] font-semibold transition-all active:scale-95"
-                  style={{ background: 'rgba(200, 30, 30, 0.10)', color: 'var(--apple-accent-red)' }}
+                  onClick={handleDelete}
+                  className="px-3 min-h-[36px] rounded-full text-[13px] font-semibold text-white bg-[#C81E1E] transition-colors hover:bg-[#A91818]"
                 >
                   Delete
                 </button>
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                aria-label={`Delete application for ${company}`}
-                title="Delete application"
-                className="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-[rgba(200,30,30,0.08)] text-[#86868B] hover:text-[#C81E1E] shrink-0"
-              >
-                <TrashIcon size={14} />
-              </button>
-            )
+            </>
+          ) : (
+            <>
+              <span className="text-[12px] font-medium truncate tabular-nums text-[#6E6E73]">
+                {source} · {formatDate(job.dateApplied)}
+              </span>
+              <div className="flex items-center shrink-0 -mr-2">
+                {jobLink && (
+                  <a
+                    href={jobLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Open job posting for ${company}`}
+                    title="Open job posting"
+                    className="icon-btn"
+                  >
+                    <ExternalLinkIcon size={15} />
+                  </a>
+                )}
+                <Link
+                  to={`/jobs/${job._id}/edit`}
+                  aria-label={`Edit application for ${company}`}
+                  title="Edit"
+                  className="icon-btn"
+                >
+                  <EditIcon size={15} />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  aria-label={`Delete application for ${company}`}
+                  title="Delete"
+                  className="icon-btn icon-btn-danger"
+                >
+                  <TrashIcon size={15} />
+                </button>
+              </div>
+            </>
           )}
         </div>
       </article>
 
       {pickerOpen && (
-        <StatusPickerModal
+        <StatusPicker
           company={company}
           currentStatus={status}
           onSelect={handleStatusSelect}

@@ -35,7 +35,7 @@ const USES = [
     step: '01',
     title: 'Replace scattered spreadsheets',
     description:
-      'Log every application in seconds with company, role, source, link, resume version, and notes. Browse chronologically across Last 7 days, This month, and Older.',
+      'Log every application in seconds with company, role, source, link, resume version, and notes. Browse chronologically across Last 7 days, Last 30 days, and Older.',
     detail: 'Instant search + source & stage filters',
   },
   {
@@ -77,7 +77,7 @@ const FEATURES = [
     icon: ShieldIcon,
     title: 'Private account security',
     description:
-      'Your pipeline stays scoped to your account with encrypted passwords, JWT sessions, and self-service password reset.',
+      'Your pipeline stays scoped to your account with hashed passwords, JWT sessions, and self-service password reset.',
   },
 ];
 
@@ -91,7 +91,7 @@ export default function Landing() {
   const stats = useMemo(() => {
     const total = previewJobs.length;
     const responses = previewJobs.filter(
-      (j) => j.status === 'Interviewing' || j.status === 'Offer'
+      (j) => j.status !== 'Applied'
     ).length;
     const responseRate = total > 0 ? Math.round((responses / total) * 100) : 0;
     const followUps = previewJobs.filter(
@@ -174,7 +174,7 @@ export default function Landing() {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14 lg:py-20 space-y-20 lg:space-y-28">
+      <div className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14 lg:py-20 space-y-20 lg:space-y-28">
         {/* ── Hero + Live Interactive Product Preview ────────────────────── */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <div className="ag-hero lg:col-span-6 space-y-6">
@@ -498,7 +498,7 @@ export default function Landing() {
             </Link>
           </div>
         </section>
-      </main>
+      </div>
 
       {/* ── Footer ───────────────────────────────────────────────────────── */}
       <footer className="border-t border-[rgba(29,29,31,0.08)]">

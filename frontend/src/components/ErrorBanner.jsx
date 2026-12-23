@@ -19,10 +19,7 @@ export default function ErrorBanner({ message, onRetry }) {
         </span>
         <div className="min-w-0">
           <p className="text-[14px] font-semibold leading-snug break-words" style={{ color: 'var(--apple-accent-red)' }}>
-            {message || 'Unable to connect to the server.'}
-          </p>
-          <p className="text-[12px] mt-0.5" style={{ color: 'var(--apple-text-secondary)' }}>
-            Verify the API server and database connection, then try again.
+            {message || 'Something went wrong.'}
           </p>
         </div>
       </div>

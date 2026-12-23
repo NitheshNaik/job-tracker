@@ -1,34 +1,40 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import api from '../api/jobApi';
+import api, { getErrorMessage } from '../api/jobApi';
 
 // ─── Context ──────────────────────────────────────────────────────────────────
 const AuthContext = createContext(null);
 
+function readStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem('user'));
+  } catch {
+    return null;
+  }
+}
+
 // ─── Provider ─────────────────────────────────────────────────────────────────
 export function AuthProvider({ children }) {
-  const [user,    setUser]    = useState(null);
   const [token,   setToken]   = useState(() => localStorage.getItem('token'));
-  const [loading, setLoading] = useState(true); // true while revalidating on mount
+  const [user,    setUser]    = useState(readStoredUser);
+  const [loading, setLoading] = useState(Boolean(token)); // true while revalidating on mount
 
   // ── On mount: revalidate a stored token via GET /api/auth/me ─────────────
   useEffect(() => {
-    const storedToken = localStorage.getItem('token');
-    if (!storedToken) {
-      setLoading(false);
-      return;
-    }
+    if (!localStorage.getItem('token')) return;
 
     (async () => {
       try {
         const res = await api.get('/auth/me');
         setUser(res.data.data.user);
-        setToken(storedToken);
-      } catch {
-        // Token is invalid / expired — clear everything
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        setToken(null);
-        setUser(null);
+      } catch (err) {
+        // Only sign out when the server rejects the token. If the server is
+        // down or waking up, keep the session; pages show their own retry.
+        if (err.response?.status === 401) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          setToken(null);
+          setUser(null);
+        }
       } finally {
         setLoading(false);
       }
@@ -51,10 +57,7 @@ export function AuthProvider({ children }) {
       saveSession(newToken, newUser);
       return { success: true };
     } catch (err) {
-      const msg =
-        err.response?.data?.error ||
-        (err.code === 'ERR_NETWORK' ? 'Cannot connect to server.' : 'Registration failed.');
-      return { success: false, error: msg };
+      return { success: false, error: getErrorMessage(err, 'Registration failed.') };
     }
   }, [saveSession]);
 
@@ -66,10 +69,7 @@ export function AuthProvider({ children }) {
       saveSession(newToken, newUser);
       return { success: true };
     } catch (err) {
-      const msg =
-        err.response?.data?.error ||
-        (err.code === 'ERR_NETWORK' ? 'Cannot connect to server.' : 'Login failed.');
-      return { success: false, error: msg };
+      return { success: false, error: getErrorMessage(err, 'Login failed.') };
     }
   }, [saveSession]);
 
@@ -79,10 +79,7 @@ export function AuthProvider({ children }) {
       const res = await api.post('/auth/forgot-password', { email });
       return { success: true, data: res.data?.data };
     } catch (err) {
-      const msg =
-        err.response?.data?.error ||
-        (err.code === 'ERR_NETWORK' ? 'Cannot connect to server.' : 'Unable to process request.');
-      return { success: false, error: msg };
+      return { success: false, error: getErrorMessage(err, 'Unable to process request.') };
     }
   }, []);
 
@@ -94,14 +91,11 @@ export function AuthProvider({ children }) {
       });
       return { success: true, message: res.data?.data?.message };
     } catch (err) {
-      const msg =
-        err.response?.data?.error ||
-        (err.code === 'ERR_NETWORK' ? 'Cannot connect to server.' : 'Unable to reset password.');
-      return { success: false, error: msg };
+      return { success: false, error: getErrorMessage(err, 'Unable to reset password.') };
     }
   }, []);
 
-  // ── logout() — clears session, redirects to /login ───────────────────────
+  // ── logout() — clears session; route guards handle the redirect ───────────────────────
   const logout = useCallback(() => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');

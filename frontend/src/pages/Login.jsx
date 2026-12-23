@@ -1,7 +1,8 @@
-import { useState, useId, useRef } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useState, useRef } from 'react';
+import { useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAntigravityMotion } from '../hooks/useAntigravityMotion';
+import TextField from '../components/TextField';
 import {
   AlertCircleIcon,
   ArrowRightIcon,
@@ -12,49 +13,7 @@ import {
   TrackrLogo,
 } from '../components/Icons';
 
-function AuthInput({ label, icon: Icon, type = 'text', value, onChange, placeholder, autoComplete, footer }) {
-  const inputId = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label
-        htmlFor={inputId}
-        className="text-[13px] font-medium"
-        style={{ color: 'var(--apple-text-primary)' }}
-      >
-        {label}
-      </label>
-      <div className="relative flex items-center">
-        {Icon && (
-          <span
-            className="absolute left-3.5 pointer-events-none"
-            style={{ color: 'var(--apple-text-secondary)' }}
-          >
-            <Icon size={16} />
-          </span>
-        )}
-        <input
-          id={inputId}
-          type={type}
-          value={value}
-          onChange={onChange}
-          placeholder={placeholder}
-          autoComplete={autoComplete}
-          className="w-full h-11 text-[15px] rounded-[10px] border border-transparent transition-colors duration-150"
-          style={{
-            background: 'var(--apple-bg-light-gray)',
-            color: 'var(--apple-text-primary)',
-            paddingLeft: Icon ? '2.5rem' : '0.875rem',
-            paddingRight: '0.875rem',
-          }}
-        />
-      </div>
-      {footer}
-    </div>
-  );
-}
-
 export default function Login() {
-  const navigate = useNavigate();
   const location = useLocation();
   const containerRef = useRef(null);
   const { login } = useAuth();
@@ -79,11 +38,10 @@ export default function Login() {
     setLoading(true);
     setError('');
     const result = await login(email.trim(), password);
-    setLoading(false);
-    if (result.success) {
-      navigate('/', { replace: true });
-    } else {
+    // On success the route guard redirects as soon as the session is set
+    if (!result.success) {
       setError(result.error);
+      setLoading(false);
     }
   }
 
@@ -123,7 +81,7 @@ export default function Login() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <AuthInput
+            <TextField
               label="Email"
               icon={MailIcon}
               type="email"
@@ -135,7 +93,7 @@ export default function Login() {
               placeholder="you@example.com"
               autoComplete="email"
             />
-            <AuthInput
+            <TextField
               label="Password"
               icon={LockIcon}
               type="password"
@@ -150,7 +108,7 @@ export default function Login() {
                 <div className="flex justify-end pt-0.5">
                   <Link
                     to="/forgot-password"
-                    className="text-[12px] font-medium hover:underline"
+                    className="inline-flex items-center min-h-[32px] text-[13px] font-medium hover:underline"
                     style={{ color: 'var(--apple-link-blue)' }}
                   >
                     Forgot password?
@@ -194,6 +152,7 @@ export default function Login() {
           Don&apos;t have an account?{' '}
           <Link
             to="/register"
+            state={location.state?.from ? { from: location.state.from } : undefined}
             className="font-semibold hover:underline"
             style={{ color: 'var(--apple-link-blue)' }}
           >

@@ -5,38 +5,14 @@ import { useAntigravityMotion } from '../hooks/useAntigravityMotion';
 import { SkeletonStat, SkeletonPipeline, SkeletonFollowUp } from '../components/SkeletonLoader';
 import ErrorBanner from '../components/ErrorBanner';
 import EmptyState from '../components/EmptyState';
+import { STATUSES, STATUS_STYLE, daysAgo, getAvatarStyle } from '../lib/jobs';
 import { ArrowRightIcon, CheckCircleIcon, PlusIcon, RefreshIcon } from '../components/Icons';
 
-// ─── Monogram Avatar Palette ──────────────────────────────────────────────────
-const AVATAR_PALETTE = [
-  { bg: 'rgba(0, 102, 204, 0.10)', text: '#0066CC' },
-  { bg: 'rgba(30, 126, 52, 0.10)', text: '#1E7E34' },
-  { bg: 'rgba(180, 83, 9, 0.10)',  text: '#B45309' },
-  { bg: 'rgba(29, 29, 31, 0.08)',  text: '#1D1D1F' },
-  { bg: 'rgba(15, 118, 110, 0.10)', text: '#0F766E' },
-  { bg: 'rgba(109, 40, 217, 0.10)', text: '#6D28D9' },
-];
-
-const PIPELINE_STAGES = [
-  { key: 'Applied',      color: '#6E6E73', tint: 'rgba(110, 110, 115, 0.10)' },
-  { key: 'Assessment',   color: '#B45309', tint: 'rgba(180, 83, 9, 0.10)' },
-  { key: 'Interviewing', color: '#0066CC', tint: 'rgba(0, 102, 204, 0.10)' },
-  { key: 'Offer',        color: '#1E7E34', tint: 'rgba(30, 126, 52, 0.10)' },
-  { key: 'Ghosted',      color: '#86868B', tint: 'rgba(134, 134, 139, 0.12)' },
-  { key: 'Rejected',     color: '#C81E1E', tint: 'rgba(200, 30, 30, 0.09)' },
-];
-
-function getAvatarStyle(name = '') {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
-}
-
-function daysAgo(dateStr) {
-  if (!dateStr) return 0;
-  const ms = Date.now() - new Date(dateStr).getTime();
-  return Math.max(0, Math.floor(ms / 86_400_000));
-}
+const PIPELINE_STAGES = STATUSES.map((key) => ({
+  key,
+  color: STATUS_STYLE[key].dot,
+  tint: STATUS_STYLE[key].bg,
+}));
 
 function KpiCard({ label, value, detail, tone = 'neutral' }) {
   const detailColor =
@@ -67,7 +43,8 @@ function KpiCard({ label, value, detail, tone = 'neutral' }) {
 export default function Dashboard() {
   const navigate = useNavigate();
   const containerRef = useRef(null);
-  const { stats, loading, error, refetch } = useJobStats();
+  const headerRef = useRef(null);
+  const { stats, loading, refreshing, error, refetch } = useJobStats();
 
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -77,7 +54,7 @@ export default function Dashboard() {
 
   const total = stats?.totalApplied ?? 0;
   const statusCounts = stats?.statusCounts || {};
-  const responses = (statusCounts.Interviewing ?? 0) + (statusCounts.Offer ?? 0) + (statusCounts.Rejected ?? 0);
+  const responses = (statusCounts.Assessment ?? 0) + (statusCounts.Interviewing ?? 0) + (statusCounts.Offer ?? 0) + (statusCounts.Rejected ?? 0);
   const activePipeline = (statusCounts.Assessment ?? 0) + (statusCounts.Interviewing ?? 0) + (statusCounts.Offer ?? 0);
   const responseRate = stats?.responseRate ?? 0;
   const thisMonth = stats?.appliedThisMonth ?? 0;
@@ -85,7 +62,8 @@ export default function Dashboard() {
   const monthDiff = thisMonth - lastMonth;
   const followUps = stats?.needingFollowUp || [];
 
-  useAntigravityMotion(containerRef, [loading, total, followUps.length]);
+  useAntigravityMotion(headerRef, []);
+  useAntigravityMotion(containerRef, [loading]);
 
   const monthDetail =
     lastMonth > 0
@@ -95,51 +73,57 @@ export default function Dashboard() {
         : 'No applications yet';
 
   return (
-    <div ref={containerRef} className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10 py-6 lg:py-8 space-y-8">
+    <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-10 py-6 lg:py-8 space-y-8">
       {/* ── Page Header ──────────────────────────────────────────────────── */}
-      <section className="ag-hero flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-[13px] font-medium" style={{ color: 'var(--apple-text-secondary)' }}>
-            {today}
-          </p>
-          <h1
-            className="text-[32px] sm:text-[38px] font-bold leading-tight"
-            style={{ color: 'var(--apple-text-primary)' }}
-          >
-            Dashboard
-          </h1>
-          <p className="text-[15px]" style={{ color: 'var(--apple-text-secondary)' }}>
-            Every application. In focus.
-          </p>
-        </div>
+      <header ref={headerRef}>
+        <div className="ag-hero flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-[13px] font-medium" style={{ color: 'var(--apple-text-secondary)' }}>
+              {today}
+            </p>
+            <h1
+              className="text-[30px] sm:text-[36px] font-bold leading-tight"
+              style={{ color: 'var(--apple-text-primary)' }}
+            >
+              Dashboard
+            </h1>
+            <p className="text-[15px]" style={{ color: 'var(--apple-text-secondary)' }}>
+              How your job search is going.
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={refetch}
-            disabled={loading}
-            aria-label="Refresh dashboard statistics"
-            title="Refresh"
-            className="btn-secondary !px-0 w-11 h-11 shrink-0"
-          >
-            <RefreshIcon size={17} className={loading ? 'animate-spin' : ''} />
-          </button>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={refetch}
+              disabled={refreshing}
+              aria-label="Refresh dashboard statistics"
+              title="Refresh"
+              className="btn-secondary !px-0 w-11 h-11 shrink-0"
+            >
+              <RefreshIcon size={17} className={refreshing ? 'animate-spin' : ''} />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => navigate('/add')}
-            className="btn-primary shrink-0"
-          >
-            <PlusIcon size={17} />
-            <span>Add application</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => navigate('/add')}
+              className="btn-primary shrink-0"
+            >
+              <PlusIcon size={17} />
+              <span>Add application</span>
+            </button>
+          </div>
         </div>
-      </section>
+      </header>
 
       {error && <ErrorBanner message={error} onRetry={refetch} />}
 
+      {stats && total === 0 && <EmptyState />}
+
+      <div ref={containerRef} className="space-y-8">
+
       {/* ── Primary KPI Grid ─────────────────────────────────────────────── */}
-      <section aria-labelledby="kpi-heading" className="space-y-3">
+      {(loading || total > 0) && <section aria-labelledby="kpi-heading" className="space-y-3">
         <h2 id="kpi-heading" className="text-[14px] font-semibold" style={{ color: 'var(--apple-text-primary)' }}>
           Overview
         </h2>
@@ -151,7 +135,7 @@ export default function Dashboard() {
             <SkeletonStat />
             <SkeletonStat />
           </div>
-        ) : !error && (
+        ) : (
           <div className="ag-stagger-group grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
             <KpiCard
               label="Total applied"
@@ -168,7 +152,7 @@ export default function Dashboard() {
             <KpiCard
               label="Active pipeline"
               value={activePipeline}
-              detail={`${statusCounts.Interviewing ?? 0} interviewing · ${statusCounts.Offer ?? 0} offers`}
+              detail={`${statusCounts.Interviewing ?? 0} interviewing · ${statusCounts.Offer ?? 0} ${statusCounts.Offer === 1 ? 'offer' : 'offers'}`}
               tone={activePipeline > 0 ? 'accent' : 'neutral'}
             />
             <KpiCard
@@ -179,12 +163,12 @@ export default function Dashboard() {
             />
           </div>
         )}
-      </section>
+      </section>}
 
       {/* ── Pipeline Stage Breakdown ─────────────────────────────────────── */}
       {loading ? (
         <SkeletonPipeline />
-      ) : !error && total > 0 && (
+      ) : total > 0 && (
         <section aria-labelledby="pipeline-heading" className="ag-scroll-panel apple-card p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -253,7 +237,7 @@ export default function Dashboard() {
       )}
 
       {/* ── Follow-up Queue ──────────────────────────────────────────────── */}
-      <section aria-labelledby="followup-heading" className="ag-scroll-panel space-y-3">
+      {(loading || total > 0) && <section aria-labelledby="followup-heading" className="ag-scroll-panel space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <h2 id="followup-heading" className="text-[16px] font-semibold" style={{ color: 'var(--apple-text-primary)' }}>
@@ -289,7 +273,7 @@ export default function Dashboard() {
           </div>
         )}
 
-        {!loading && !error && followUps.length === 0 && total > 0 && (
+        {!loading && followUps.length === 0 && (
           <div className="apple-card p-5 flex items-center gap-4">
             <div
               className="w-10 h-10 rounded-[10px] flex items-center justify-center shrink-0"
@@ -302,13 +286,13 @@ export default function Dashboard() {
                 All caught up
               </p>
               <p className="text-[13px] mt-0.5" style={{ color: 'var(--apple-text-secondary)' }}>
-                No applications have waited over 14 days without an update.
+                Nothing has been sitting at Applied for more than 14 days.
               </p>
             </div>
           </div>
         )}
 
-        {!loading && !error && followUps.length > 0 && (
+        {!loading && followUps.length > 0 && (
           <div className="ag-stagger-group grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
             {followUps.map((job) => {
               const av = getAvatarStyle(job.companyName);
@@ -336,7 +320,7 @@ export default function Dashboard() {
                         {job.jobTitle}
                       </p>
                       <p className="text-[12px] mt-1 font-medium tabular-nums" style={{ color: 'var(--apple-text-tertiary)' }}>
-                        Applied {days}d ago
+                        Applied {days} days ago
                       </p>
                     </div>
                   </div>
@@ -352,9 +336,8 @@ export default function Dashboard() {
             })}
           </div>
         )}
-      </section>
-
-      {!loading && !error && total === 0 && <EmptyState isFiltered={false} />}
+      </section>}
+      </div>
     </div>
   );
 }

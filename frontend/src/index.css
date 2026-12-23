@@ -11,7 +11,7 @@
   /* Text Hierarchy */
   --apple-text-primary: #1D1D1F;
   --apple-text-secondary: #6E6E73;
-  --apple-text-tertiary: #86868B;
+  --apple-text-tertiary: #6E6E73;
   --apple-text-white: #FFFFFF;
 
   /* Interactive & Semantic Accents */
@@ -232,6 +232,77 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
+/* In a layer so Tailwind utilities on the element can override these */
+@layer components {
+/* Text inputs, selects and textareas */
+.field {
+  width: 100%;
+  min-width: 0;
+  font-size: 0.9375rem;
+  color: var(--apple-text-primary);
+  background-color: var(--apple-bg-white);
+  border: 1px solid rgba(29, 29, 31, 0.18);
+  border-radius: var(--apple-radius-control);
+  transition: border-color 140ms var(--ease-out-snappy);
+}
+.field::placeholder { color: #76767B; }
+.field:hover { border-color: rgba(29, 29, 31, 0.34); }
+.field:focus-visible {
+  outline: 2px solid var(--apple-link-blue);
+  outline-offset: -1px;
+}
+.field[aria-invalid='true'] {
+  border-color: var(--apple-accent-red);
+  background-color: #FFF7F7;
+}
+
+/* iOS zooms the page when a focused field is smaller than 16px */
+@media (max-width: 767px) {
+  .field { font-size: 1rem; }
+}
+
+/* Selectable pill, on when aria-pressed="true" */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: var(--apple-radius-button);
+  color: #55555A;
+  background: #EFEFF2;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-out-snappy), transform 90ms var(--ease-out-snappy);
+}
+.chip:hover { background: #E4E4E8; }
+.chip:active { transform: scale(0.97); }
+.chip[aria-pressed='true'] {
+  color: var(--apple-text-white);
+  background: var(--apple-bg-dark);
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  color: var(--apple-text-secondary);
+  transition: background-color 140ms var(--ease-out-snappy), color 140ms var(--ease-out-snappy);
+}
+.icon-btn:hover { background: rgba(0, 102, 204, 0.08); color: var(--apple-link-blue); }
+.icon-btn-danger:hover { background: rgba(200, 30, 30, 0.08); color: var(--apple-accent-red); }
+
+@media (pointer: coarse) {
+  .icon-btn { width: 44px; height: 44px; }
+}
+}
+
+/* Tailwind resets button cursors to default */
+button:not(:disabled) { cursor: pointer; }
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -263,6 +334,7 @@ textarea:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
   .apple-card-interactive:hover,

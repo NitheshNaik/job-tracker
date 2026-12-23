@@ -27,9 +27,11 @@ A MERN-stack application for tracking job applications. Manage your application 
 └── frontend/                 # React SPA (Vite)
     └── src/
         ├── App.jsx           # Routing, route guards, app shell
-        ├── pages/            # Dashboard, JobList, AddJob, Login, Register
+        ├── pages/            # Landing, Dashboard, JobList, JobForm (add + edit), auth pages
         ├── components/       # BottomNav and shared UI
-        └── context/          # AuthContext
+        ├── context/          # AuthContext, ToastContext
+        ├── hooks/            # Data loading, entrance motion
+        └── lib/              # Shared statuses, colours, date helpers
 ```
 
 ---
@@ -55,7 +57,7 @@ npm run dev            # nodemon on http://localhost:5000
 | :--- | :--- |
 | `PORT` | Server port (default `5000`) |
 | `MONGODB_URI` | MongoDB Atlas connection string |
-| `FRONTEND_URL` | Allowed CORS origin (`http://localhost:5173` in dev) |
+| `FRONTEND_URL` | Your frontend's URL. The only non-localhost origin allowed by CORS, and the base for password reset links |
 | `JWT_SECRET` | Token signing secret (min 32 chars) |
 | `JWT_EXPIRES_IN` | Token lifetime (e.g., `7d`) |
 | `SMTP_HOST` | SMTP server host for reset emails (optional in dev) |
@@ -90,7 +92,7 @@ npm run dev            # Vite dev server on http://localhost:5173
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
 | `POST` | `/register` | Create account |
-| `POST` | `/login` | Authenticate, returns JWT |
+| `POST` | `/login` | Authenticate, returns JWT (failed attempts rate-limited) |
 | `POST` | `/forgot-password` | Request password reset link (rate-limited) |
 | `POST` | `/reset-password/:token` | Reset password with valid single-use token |
 | `GET` | `/me` | Revalidate token (protected) |
@@ -103,6 +105,7 @@ npm run dev            # Vite dev server on http://localhost:5173
 | `POST` | `/` | Create a job application |
 | `GET` | `/` | List jobs (`?status=`, `?source=`, `?sort=` filters) |
 | `GET` | `/stats` | Aggregated dashboard statistics |
+| `GET` | `/:id` | Get one job application |
 | `PUT` | `/:id` | Update a job application |
 | `DELETE` | `/:id` | Delete a job application |
 
@@ -124,4 +127,4 @@ npm run dev            # Vite dev server on http://localhost:5173
 ## Deployment
 
 - **Backend (Render)**: Create a Web Service with the root directory set to `backend`. Use `npm install` as the build command and `npm start` as the start command. Add all required backend environment variables.
-- **Frontend (Vercel)**: Set the root directory to `frontend`, build command to `npm run build`, and output directory to `dist`. Set `VITE_API_URL` to your deployed backend URL + `/api`.
+- **Frontend (Vercel)**: Set the root directory to `frontend`, build command to `npm run build`, and output directory to `dist`. Set `VITE_API_URL` to your deployed backend URL + `/api`. `vercel.json` sends every path to `index.html` so refreshes and emailed reset links work.

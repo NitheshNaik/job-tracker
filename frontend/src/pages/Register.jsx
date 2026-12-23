@@ -1,7 +1,8 @@
-import { useState, useId, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useState, useRef } from 'react';
+import { useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAntigravityMotion } from '../hooks/useAntigravityMotion';
+import TextField from '../components/TextField';
 import {
   AlertCircleIcon,
   ArrowRightIcon,
@@ -12,59 +13,8 @@ import {
   UserIcon,
 } from '../components/Icons';
 
-function AuthInput({ label, icon: Icon, type = 'text', value, onChange, placeholder, autoComplete, error }) {
-  const inputId = useId();
-  const errorId = `${inputId}-error`;
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label
-        htmlFor={inputId}
-        className="text-[13px] font-medium"
-        style={{ color: 'var(--apple-text-primary)' }}
-      >
-        {label}
-      </label>
-      <div className="relative flex items-center">
-        {Icon && (
-          <span
-            className="absolute left-3.5 pointer-events-none"
-            style={{ color: error ? 'var(--apple-accent-red)' : 'var(--apple-text-secondary)' }}
-          >
-            <Icon size={16} />
-          </span>
-        )}
-        <input
-          id={inputId}
-          type={type}
-          value={value}
-          onChange={onChange}
-          placeholder={placeholder}
-          autoComplete={autoComplete}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? errorId : undefined}
-          className="w-full h-11 text-[15px] rounded-[10px] border transition-colors duration-150"
-          style={{
-            background: error ? 'rgba(200, 30, 30, 0.05)' : 'var(--apple-bg-light-gray)',
-            borderColor: error ? 'rgba(200, 30, 30, 0.45)' : 'transparent',
-            color: 'var(--apple-text-primary)',
-            paddingLeft: Icon ? '2.5rem' : '0.875rem',
-            paddingRight: '0.875rem',
-          }}
-        />
-      </div>
-      {error && (
-        <p id={errorId} className="text-[12px] flex items-center gap-1" style={{ color: 'var(--apple-accent-red)' }}>
-          <AlertCircleIcon size={13} />
-          <span>{error}</span>
-        </p>
-      )}
-    </div>
-  );
-}
-
 export default function Register() {
-  const navigate = useNavigate();
+  const location = useLocation();
   const containerRef = useRef(null);
   const { register } = useAuth();
 
@@ -85,7 +35,7 @@ export default function Register() {
     const e = {};
     if (!form.name.trim()) e.name = 'Name is required.';
     if (!form.email.trim()) e.email = 'Email is required.';
-    else if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = 'Enter a valid email address.';
+    else if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = 'Enter a valid email address.';
     if (!form.password) e.password = 'Password is required.';
     else if (form.password.length < 6) e.password = 'Minimum 6 characters.';
     if (form.password !== form.confirm) e.confirm = 'Passwords do not match.';
@@ -98,11 +48,10 @@ export default function Register() {
     if (!validate()) return;
     setLoading(true);
     const result = await register(form.name.trim(), form.email.trim(), form.password);
-    setLoading(false);
-    if (result.success) {
-      navigate('/', { replace: true });
-    } else {
+    // On success the route guard redirects as soon as the session is set
+    if (!result.success) {
       setApiError(result.error);
+      setLoading(false);
     }
   }
 
@@ -131,7 +80,7 @@ export default function Register() {
 
         <div className="ag-hero apple-card p-6 space-y-4">
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <AuthInput
+            <TextField
               label="Full name"
               icon={UserIcon}
               value={form.name}
@@ -140,7 +89,7 @@ export default function Register() {
               autoComplete="name"
               error={errors.name}
             />
-            <AuthInput
+            <TextField
               label="Email"
               icon={MailIcon}
               type="email"
@@ -150,7 +99,7 @@ export default function Register() {
               autoComplete="email"
               error={errors.email}
             />
-            <AuthInput
+            <TextField
               label="Password"
               icon={LockIcon}
               type="password"
@@ -160,7 +109,7 @@ export default function Register() {
               autoComplete="new-password"
               error={errors.password}
             />
-            <AuthInput
+            <TextField
               label="Confirm password"
               icon={LockIcon}
               type="password"
@@ -206,6 +155,7 @@ export default function Register() {
           Already have an account?{' '}
           <Link
             to="/login"
+            state={location.state?.from ? { from: location.state.from } : undefined}
             className="font-semibold hover:underline"
             style={{ color: 'var(--apple-link-blue)' }}
           >

@@ -1,7 +1,8 @@
-import { useState, useId, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAntigravityMotion } from '../hooks/useAntigravityMotion';
+import TextField from '../components/TextField';
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
@@ -11,60 +12,11 @@ import {
   TrackrLogo,
 } from '../components/Icons';
 
-function PasswordInput({ label, value, onChange, placeholder, autoComplete, error }) {
-  const inputId = useId();
-  const errorId = `${inputId}-error`;
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label
-        htmlFor={inputId}
-        className="text-[13px] font-medium"
-        style={{ color: 'var(--apple-text-primary)' }}
-      >
-        {label}
-      </label>
-      <div className="relative flex items-center">
-        <span
-          className="absolute left-3.5 pointer-events-none"
-          style={{ color: error ? 'var(--apple-accent-red)' : 'var(--apple-text-secondary)' }}
-        >
-          <LockIcon size={16} />
-        </span>
-        <input
-          id={inputId}
-          type="password"
-          value={value}
-          onChange={onChange}
-          placeholder={placeholder}
-          autoComplete={autoComplete}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? errorId : undefined}
-          className="w-full h-11 text-[15px] rounded-[10px] border transition-colors duration-150"
-          style={{
-            background: error ? 'rgba(200, 30, 30, 0.05)' : 'var(--apple-bg-light-gray)',
-            borderColor: error ? 'rgba(200, 30, 30, 0.45)' : 'transparent',
-            color: 'var(--apple-text-primary)',
-            paddingLeft: '2.5rem',
-            paddingRight: '0.875rem',
-          }}
-        />
-      </div>
-      {error && (
-        <p id={errorId} className="text-[12px] flex items-center gap-1" style={{ color: 'var(--apple-accent-red)' }}>
-          <AlertCircleIcon size={13} />
-          <span>{error}</span>
-        </p>
-      )}
-    </div>
-  );
-}
-
 export default function ResetPassword() {
   const navigate = useNavigate();
   const { token } = useParams();
   const containerRef = useRef(null);
-  const { resetPassword } = useAuth();
+  const { resetPassword, logout } = useAuth();
 
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -97,6 +49,7 @@ export default function ResetPassword() {
     setLoading(false);
 
     if (res.success) {
+      logout(); // ends any session still open in this browser
       navigate('/login', {
         replace: true,
         state: {
@@ -134,7 +87,9 @@ export default function ResetPassword() {
 
         <div className="ag-hero apple-card p-6 space-y-4">
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <PasswordInput
+            <TextField
+              type="password"
+              icon={LockIcon}
               label="New password"
               value={password}
               onChange={(e) => {
@@ -147,7 +102,9 @@ export default function ResetPassword() {
               error={errors.password}
             />
 
-            <PasswordInput
+            <TextField
+              type="password"
+              icon={LockIcon}
               label="Confirm password"
               value={confirm}
               onChange={(e) => {

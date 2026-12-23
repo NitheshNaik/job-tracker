@@ -8,7 +8,6 @@ gsap.registerPlugin(ScrollTrigger);
  * Antigravity GSAP motion hook:
  * - Staggers card grids by 0.1s with gentle spatial Y/tilt entrance
  * - Connects ScrollTrigger to reveal below-the-fold sections cleanly
- * - Adds subtle scroll parallax to ambient spatial depth layers
  * - Respects prefers-reduced-motion: reduce
  */
 export function useAntigravityMotion(scopeRef, deps = []) {
@@ -72,20 +71,6 @@ export function useAntigravityMotion(scopeRef, deps = []) {
         });
       });
 
-      // 4. Ambient spatial parallax layers (background moves slower than foreground)
-      const parallaxEls = gsap.utils.toArray('.ag-parallax', scope);
-      parallaxEls.forEach((el) => {
-        gsap.to(el, {
-          yPercent: -16,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: scope,
-            start: 'top top',
-            end: 'bottom bottom',
-            scrub: 0.6,
-          },
-        });
-      });
     }, scope);
 
     return () => ctx.revert();

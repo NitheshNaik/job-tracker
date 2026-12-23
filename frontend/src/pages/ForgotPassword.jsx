@@ -1,7 +1,8 @@
-import { useState, useId, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useAntigravityMotion } from '../hooks/useAntigravityMotion';
+import TextField from '../components/TextField';
 import {
   AlertCircleIcon,
   ArrowLeftIcon,
@@ -14,7 +15,6 @@ import {
 
 export default function ForgotPassword() {
   const containerRef = useRef(null);
-  const emailId = useId();
   const { requestPasswordReset } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -76,41 +76,18 @@ export default function ForgotPassword() {
         <div className="ag-hero apple-card p-6 space-y-4">
           {!successMessage ? (
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor={emailId}
-                  className="text-[13px] font-medium"
-                  style={{ color: 'var(--apple-text-primary)' }}
-                >
-                  Email
-                </label>
-                <div className="relative flex items-center">
-                  <span
-                    className="absolute left-3.5 pointer-events-none"
-                    style={{ color: 'var(--apple-text-secondary)' }}
-                  >
-                    <MailIcon size={16} />
-                  </span>
-                  <input
-                    id={emailId}
-                    type="email"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      setError('');
-                    }}
-                    placeholder="you@example.com"
-                    autoComplete="email"
-                    className="w-full h-11 text-[15px] rounded-[10px] border border-transparent transition-colors duration-150"
-                    style={{
-                      background: 'var(--apple-bg-light-gray)',
-                      color: 'var(--apple-text-primary)',
-                      paddingLeft: '2.5rem',
-                      paddingRight: '0.875rem',
-                    }}
-                  />
-                </div>
-              </div>
+              <TextField
+                label="Email"
+                icon={MailIcon}
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError('');
+                }}
+                placeholder="you@example.com"
+                autoComplete="email"
+              />
 
               {error && (
                 <div
